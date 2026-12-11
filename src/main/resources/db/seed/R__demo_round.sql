@@ -18,7 +18,6 @@ CROSS JOIN (VALUES
     ('단축코스',     FALSE,  7000,  20,  5, 2),
     ('하프코스',     FALSE, 17500,  50, 10, 3),
     ('풀코스(개인)', FALSE, 42195, 120, 15, 4),
-    ('풀코스(가족)', TRUE,  42195, 120, 15, 5),
     ('고수코스',     FALSE, 49000, 140, 20, 6)
 ) AS c (name, is_family, target_pages, target_books, target_reviews, sort_order)
 WHERE r.year = 2026 AND r.round_no = 99

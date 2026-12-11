@@ -100,8 +100,8 @@ public class DemoDataLoader implements ApplicationRunner {
 			new DemoParticipant("정민준", "01099990005", 2, 45, 40, false, "LM-1005"),
 			new DemoParticipant("강수아", "01099990006", 2, 0, 0, false, null),          // 막 신청해서 기록 없음
 			new DemoParticipant("조은우", "01099990007", 3, 20, 14, false, null),
-			new DemoParticipant("윤채원", "01099990008", 4, 15, 7, false, "LM-1008"),
-			new DemoParticipant("장예준", "01099990009", 5, 10, 5, false, null),
+			new DemoParticipant("윤채원", "01099990008", 3, 15, 7, false, "LM-1008"),
+			new DemoParticipant("장예준", "01099990009", 4, 10, 5, false, null),
 			new DemoParticipant("임하은", "01099990010", 0, 105, 67, false, null),       // 쪽수는 채웠지만 서평이 모자람 → 진행 중
 			new DemoParticipant("한서준", "01099990011", 1, 70, 60, false, "LM-1011"),
 			new DemoParticipant("오지민", "01099990012", 2, 50, 47, false, null));
