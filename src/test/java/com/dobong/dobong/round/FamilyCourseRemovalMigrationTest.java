@@ -94,8 +94,8 @@ class FamilyCourseRemovalMigrationTest {
 	}
 
 	private long insertUser(String phone) {
-		return insert("INSERT INTO users (name, phone, password_hash, privacy_agreed_at, privacy_agreed_version) VALUES ('가족삭제시험', ?, 'x', now(), 1) RETURNING id",
-				phone);
+		return insert("INSERT INTO users (name, phone, login_id, password_hash, privacy_agreed_at, privacy_agreed_version) VALUES ('가족삭제시험', ?, 't' || ?, 'x', now(), 1) RETURNING id",
+				phone, phone);
 	}
 
 	private long courseIdOf(long enrollmentId) {

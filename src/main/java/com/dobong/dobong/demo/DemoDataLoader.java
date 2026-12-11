@@ -24,7 +24,8 @@ import org.springframework.transaction.annotation.Transactional;
  *
  * - local 프로파일에서만 만들어진다. dev, prod 서버에는 들어가지 않는다.
  * - 켜는 방법: ./gradlew bootRun --args='--DEMO_DATA=true' 또는 .env에 DEMO_DATA=true
- * - 로그인: 전화번호 DEMO_PHONE, 비밀번호 DEMO_PASSWORD (아래 상수). 로컬 DB 전용 계정이라 비밀값이 아니다
+ * - 로그인: 아이디 DEMO_LOGIN_ID, 비밀번호 DEMO_PASSWORD (아래 상수). 로컬 DB 전용 계정이라 비밀값이 아니다
+ * - 시연 회원은 전화번호로 찾아서 다시 넣는다 (전화번호가 참가자 식별용)
  * - 서버를 켤 때마다 시연 참가자의 기록을 지우고 새로 넣는다. 다른 회원의 데이터는 건드리지 않는다
  *
  * 기록은 현재 회차(F-0201 규칙)에 넣는다. 오늘이 운영 기간 안이면 오늘까지의 최근 35일, 아니면 운영 시작일부터 35일에 흩어 넣는다.
@@ -38,6 +39,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Profile("local")
 public class DemoDataLoader implements ApplicationRunner {
 
+	static final String DEMO_LOGIN_ID = "demo_reader";
 	static final String DEMO_PHONE = "01099990000";
 	static final String DEMO_PASSWORD = "demo-reading-2027";
 	static final String DEMO_NAME = "시연 참가자";
@@ -179,9 +181,10 @@ public class DemoDataLoader implements ApplicationRunner {
 	/** 현재 회차에 시연 참가자와 다른 참가자들, 그 기록을 새로 넣는다. 시연 참가자의 참가 신청 id를 돌려준다. 테스트에서도 부른다 */
 	@Transactional
 	public long load(Round round) {
-		long userId = upsertUser(DEMO_NAME, DEMO_PHONE, null);
-		List<Long> otherUserIds = PARTICIPANTS.stream()
-				.map(p -> upsertUser(p.name(), p.phone(), p.loanMemberNo()))
+		long userId = upsertUser(DEMO_LOGIN_ID, DEMO_NAME, DEMO_PHONE, null);
+		List<Long> otherUserIds = IntStream.range(0, PARTICIPANTS.size())
+				.mapToObj(i -> upsertUser(participantLoginId(i), PARTICIPANTS.get(i).name(), PARTICIPANTS.get(i).phone(),
+						PARTICIPANTS.get(i).loanMemberNo()))
 				.toList();
 		deleteOldData(userId);
 		otherUserIds.forEach(this::deleteOldData);
@@ -196,8 +199,8 @@ public class DemoDataLoader implements ApplicationRunner {
 			loadParticipant(round, otherUserIds.get(i), PARTICIPANTS.get(i), i, courses);
 		}
 
-		log.info("[시연 데이터] 다른 참가자 {}명도 넣었습니다. 전화번호 {} ~ {}, 비밀번호는 같습니다.",
-				PARTICIPANTS.size(), PARTICIPANTS.get(0).phone(), PARTICIPANTS.get(PARTICIPANTS.size() - 1).phone());
+		log.info("[시연 데이터] 다른 참가자 {}명도 넣었습니다. 아이디 {} ~ {}, 비밀번호는 같습니다.",
+				PARTICIPANTS.size(), participantLoginId(0), participantLoginId(PARTICIPANTS.size() - 1));
 		return enrollmentId;
 	}
 
@@ -219,8 +222,8 @@ public class DemoDataLoader implements ApplicationRunner {
 					demoLog.review(), demoLog.status());
 		}
 
-		log.info("[시연 데이터] 넣었습니다. 로그인: 전화번호 {} / 비밀번호 {} / 회차 {}년 {}회차 / 기록 날짜 {} ~ {}",
-				DEMO_PHONE, DEMO_PASSWORD, round.getYear(), round.getRoundNo(),
+		log.info("[시연 데이터] 넣었습니다. 로그인: 아이디 {} / 비밀번호 {} / 회차 {}년 {}회차 / 기록 날짜 {} ~ {}",
+				DEMO_LOGIN_ID, DEMO_PASSWORD, round.getYear(), round.getRoundNo(),
 				dates.get(0), dates.get(dates.size() - 1));
 		return enrollmentId;
 	}
@@ -284,22 +287,28 @@ public class DemoDataLoader implements ApplicationRunner {
 		}
 	}
 
-	private long upsertUser(String name, String phone, String loanMemberNo) {
+	/** 다른 시연 참가자의 아이디 (demo_reader01 ~) */
+	static String participantLoginId(int index) {
+		return String.format("%s%02d", DEMO_LOGIN_ID, index + 1);
+	}
+
+	private long upsertUser(String loginId, String name, String phone, String loanMemberNo) {
 		String hash = passwordEncoder.encode(DEMO_PASSWORD);
 		List<Long> existing = jdbcTemplate.queryForList("SELECT id FROM users WHERE phone = ?", Long.class, phone);
 		if (!existing.isEmpty()) {
-			// 비밀번호를 바꿨거나 잠겼어도 다시 로그인할 수 있게 되돌린다
+			// 비밀번호를 바꿨거나 잠겼어도 다시 로그인할 수 있게 되돌린다. V10에서 user+번호로 채워진 아이디도 바꾼다
 			jdbcTemplate.update("""
-					UPDATE users SET name = ?, loan_member_no = ?, password_hash = ?, failed_login_count = 0,
+					UPDATE users SET login_id = ?, name = ?, loan_member_no = ?, password_hash = ?, failed_login_count = 0,
 					       locked_until = NULL, updated_at = now()
-					WHERE id = ?""", name, loanMemberNo, hash, existing.get(0));
+					WHERE id = ?""", loginId, name, loanMemberNo, hash, existing.get(0));
 			return existing.get(0);
 		}
 		Integer policyVersion = jdbcTemplate.queryForObject("SELECT max(version) FROM privacy_policies", Integer.class);
 		return jdbcTemplate.queryForObject("""
-				INSERT INTO users (name, phone, password_hash, loan_member_no, privacy_agreed_at, privacy_agreed_version)
-				VALUES (?, ?, ?, ?, now(), ?) RETURNING id""",
-				Long.class, name, phone, hash, loanMemberNo, policyVersion);
+				INSERT INTO users (login_id, name, phone, password_hash, loan_member_no, privacy_agreed_at,
+				                   privacy_agreed_version)
+				VALUES (?, ?, ?, ?, ?, now(), ?) RETURNING id""",
+				Long.class, loginId, name, phone, hash, loanMemberNo, policyVersion);
 	}
 
 	/** 시연 참가자 한 명의 모든 회차 기록을 지운다 */

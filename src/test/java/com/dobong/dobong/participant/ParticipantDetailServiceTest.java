@@ -47,7 +47,7 @@ class ParticipantDetailServiceTest {
 		// 다른 테스트나 시연용 데이터와 겹치지 않는 연도
 		long roundId = insert("INSERT INTO rounds (round_no, year, start_date, end_date) VALUES (1, 2994, '2027-01-05', '2027-11-30') RETURNING id");
 		long courseId = insert("INSERT INTO courses (round_id, name, target_pages, target_reviews, target_books) VALUES (?, '시험코스', 1000, 2, 5) RETURNING id", roundId);
-		long userId = insert("INSERT INTO users (name, phone, password_hash, privacy_agreed_at, privacy_agreed_version, loan_member_no) VALUES ('홍길동', '01070000201', 'x', now(), 1, 'LM-0001') RETURNING id");
+		long userId = insert("INSERT INTO users (name, phone, login_id, password_hash, privacy_agreed_at, privacy_agreed_version, loan_member_no) VALUES ('홍길동', '01070000201', 't01070000201', 'x', now(), 1, 'LM-0001') RETURNING id");
 		enrollment = insert("INSERT INTO enrollments (user_id, round_id, course_id) VALUES (?, ?, ?) RETURNING id", userId, roundId, courseId);
 
 		owned = addBook("첫째 책", 300, true);

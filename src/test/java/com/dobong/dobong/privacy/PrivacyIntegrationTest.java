@@ -82,7 +82,7 @@ class PrivacyIntegrationTest {
 		assertThat(outdated.body()).contains("PRIVACY_POLICY_OUTDATED");
 
 		HttpResponse<String> missing = post("/api/auth/signup", """
-				{"name":"홍길동","phone":"%s","password":"reading2027","privacyAgreed":true}""".formatted(phone));
+				{"loginId":"t%1$s","name":"홍길동","phone":"%s","password":"reading2027!","privacyAgreed":true}""".formatted(phone));
 		assertThat(missing.statusCode()).isEqualTo(400);
 		assertThat(missing.body()).contains("privacyPolicyVersion");
 
@@ -106,7 +106,7 @@ class PrivacyIntegrationTest {
 
 	private HttpResponse<String> signup(int version) throws Exception {
 		return post("/api/auth/signup", """
-				{"name":"홍길동","phone":"%s","password":"reading2027","privacyAgreed":true,"privacyPolicyVersion":%d}"""
+				{"loginId":"t%1$s","name":"홍길동","phone":"%s","password":"reading2027!","privacyAgreed":true,"privacyPolicyVersion":%d}"""
 				.formatted(phone, version));
 	}
 

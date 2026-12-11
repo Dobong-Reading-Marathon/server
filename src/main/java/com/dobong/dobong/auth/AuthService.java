@@ -12,6 +12,7 @@ import com.dobong.dobong.user.UserRepository;
 import java.time.Clock;
 import java.time.Instant;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.core.NestedExceptionUtils;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -22,15 +23,18 @@ import org.springframework.util.StringUtils;
  * 회원가입(F-0101), 로그인·로그아웃(F-0102)
  * 가입 시 동의한 처리방침 버전 저장(F-0103)
  *
+ * 로그인은 아이디 + 비밀번호. 전화번호는 중복 가입 방지용 식별자로만 사용 (2차 회의 11/17)
  * 로그인 실패 문구는 하나뿐 (어느 쪽이 틀렸는지 알려 주지 않음).
- * 없는 번호여도 BCrypt 비교를 한 번 해서 응답 시간으로 가입 여부를 알아낼 수 없게 함.
- * 로그에는 비밀번호, 토큰, 전화번호 원문을 남기지 않음.
+ * 없는 아이디여도 BCrypt 비교를 한 번 해서 응답 시간으로 가입 여부를 알아낼 수 없게 함.
+ * 로그에는 비밀번호, 토큰, 아이디, 전화번호 원문을 남기지 않음.
  */
 @Slf4j
 @Service
 public class AuthService {
 
-	static final String INVALID_CREDENTIALS = "전화번호 또는 비밀번호가 올바르지 않습니다.";
+	static final String INVALID_CREDENTIALS = "아이디 또는 비밀번호가 올바르지 않습니다.";
+	// V10의 아이디 UNIQUE 제약 이름. 동시 가입으로 DB에서 막혔을 때 아이디 중복인지 구분
+	static final String LOGIN_ID_UNIQUE_CONSTRAINT = "users_login_id_key";
 
 	private final UserRepository userRepository;
 	private final PasswordEncoder passwordEncoder;
@@ -40,7 +44,7 @@ public class AuthService {
 	private final Clock clock;
 	private final FixedWindowRateLimiter signupLimiter;
 	private final FixedWindowRateLimiter loginFailureLimiter;
-	// 없는 번호일 때 비교용 해시. 응답 시간을 있는 번호와 비슷하게 맞춤
+	// 없는 아이디일 때 비교용 해시. 응답 시간을 있는 아이디와 비슷하게 맞춤
 	private final String dummyHash;
 
 	public AuthService(UserRepository userRepository, PasswordEncoder passwordEncoder, SessionService sessionService,
@@ -66,12 +70,17 @@ public class AuthService {
 			throw ApiException.tooManyRequests("TOO_MANY_REQUESTS", "요청이 너무 많습니다. 잠시 후 다시 시도해 주세요.");
 		}
 
+		String loginId = LoginIds.normalizeAndValidate(request.loginId());
 		String phone = PhoneNumbers.normalizeOrNull(request.phone());
 		if (phone == null) {
 			throw ApiException.badRequest("INVALID_PHONE", "휴대폰 번호 형식이 올바르지 않습니다.");
 		}
 		PasswordPolicy.validate(request.password(), phone);
 
+		// 둘 다 이미 있으면 아이디 오류를 먼저 (아이디는 바꿔서 다시 시도할 수 있음)
+		if (userRepository.existsByLoginId(loginId)) {
+			throw loginIdTaken();
+		}
 		if (userRepository.existsByPhone(phone)) {
 			throw alreadyRegistered();
 		}
@@ -85,13 +94,13 @@ public class AuthService {
 
 		String loanMemberNo = StringUtils.hasText(request.loanMemberNo()) ? request.loanMemberNo().strip() : null;
 		boolean reminderAgreed = Boolean.TRUE.equals(request.reminderAgreed());
-		User user = User.create(request.name().strip(), phone, passwordEncoder.encode(request.password()),
+		User user = User.create(loginId, request.name().strip(), phone, passwordEncoder.encode(request.password()),
 				loanMemberNo, reminderAgreed, policyVersion, clock.instant());
 		try {
 			userRepository.saveAndFlush(user);
 		} catch (DataIntegrityViolationException e) {
-			// 위의 중복 확인 직후 같은 번호로 동시에 가입한 경우, DB의 UNIQUE가 막는다
-			throw alreadyRegistered();
+			// 위의 중복 확인 직후 같은 아이디나 번호로 동시에 가입한 경우, DB의 UNIQUE가 막는다
+			throw isLoginIdConflict(e) ? loginIdTaken() : alreadyRegistered();
 		}
 
 		log.info("회원가입 userId={} phone={}", user.getId(), PhoneNumbers.mask(phone));
@@ -100,13 +109,13 @@ public class AuthService {
 
 	//[F-0102] 로그인. 실패 기록(실패 횟수 증가)이 예외 때문에 롤백되지 않도록 noRollbackFor 지정.
 	@Transactional(noRollbackFor = ApiException.class)
-	public LoginResponse login(String rawPhone, String password, boolean rememberMe, String clientIp) {
+	public LoginResponse login(String rawLoginId, String password, boolean rememberMe, String clientIp) {
 		if (loginFailureLimiter.isBlocked(clientIp)) {
 			throw ApiException.tooManyRequests("TOO_MANY_REQUESTS", "로그인 시도가 너무 많습니다. 잠시 후 다시 시도해 주세요.");
 		}
 		Instant now = clock.instant();
-		String phone = PhoneNumbers.normalizeOrNull(rawPhone);
-		User user = phone == null ? null : userRepository.findByPhone(phone).orElse(null);
+		String loginId = LoginIds.normalizeForLookup(rawLoginId);
+		User user = loginId.isEmpty() ? null : userRepository.findByLoginId(loginId).orElse(null);
 
 		if (user == null) {
 			passwordEncoder.matches(password, dummyHash); // 응답 시간 맞추기
@@ -143,6 +152,15 @@ public class AuthService {
 
 	private static ApiException invalidCredentials() {
 		return ApiException.unauthorized("INVALID_CREDENTIALS", INVALID_CREDENTIALS);
+	}
+
+	private static boolean isLoginIdConflict(DataIntegrityViolationException e) {
+		String message = NestedExceptionUtils.getMostSpecificCause(e).getMessage();
+		return message != null && message.contains(LOGIN_ID_UNIQUE_CONSTRAINT);
+	}
+
+	private static ApiException loginIdTaken() {
+		return ApiException.conflict("LOGIN_ID_TAKEN", "이미 사용 중인 아이디입니다. 다른 아이디를 입력해 주세요.");
 	}
 
 	private static ApiException alreadyRegistered() {

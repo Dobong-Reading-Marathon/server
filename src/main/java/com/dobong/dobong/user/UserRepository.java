@@ -12,8 +12,11 @@ public interface UserRepository extends JpaRepository<User, Long> {
 	/** phone은 PhoneNumbers로 정리한 값을 넣음. */
 	boolean existsByPhone(String phone);
 
-	/** phone은 PhoneNumbers로 정리한 값을 넣음. */
-	Optional<User> findByPhone(String phone);
+	/** loginId는 LoginIds로 정리한 값(소문자)을 넣음. */
+	boolean existsByLoginId(String loginId);
+
+	/** loginId는 LoginIds로 정리한 값(소문자)을 넣음. */
+	Optional<User> findByLoginId(String loginId);
 
 	/**
 	 * 로그인 실패 1회 기록
