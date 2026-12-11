@@ -30,7 +30,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class EnrollmentIntegrationTest {
 
-	private static final String PASSWORD = "reading2027";
+	private static final String PASSWORD = "reading2027!";
 	private static final Pattern TOKEN = Pattern.compile("\"token\"\\s*:\\s*\"([^\"]+)\"");
 	private static final Pattern FIRST_COURSE_ID = Pattern.compile("\"courses\"\\s*:\\s*\\[\\s*\\{\\s*\"id\"\\s*:\\s*(\\d+)");
 
@@ -133,7 +133,7 @@ class EnrollmentIntegrationTest {
 		String phone = "0109" + String.format("%07d", ThreadLocalRandom.current().nextInt(10_000_000));
 		phones.add(phone);
 		HttpResponse<String> res = post("/api/auth/signup", null, """
-				{"name":"홍길동","phone":"%s","password":"%s","privacyAgreed":true,"privacyPolicyVersion":1}""".formatted(phone, PASSWORD));
+				{"loginId":"t%1$s","name":"홍길동","phone":"%s","password":"%s","privacyAgreed":true,"privacyPolicyVersion":1}""".formatted(phone, PASSWORD));
 		assertThat(res.statusCode()).isEqualTo(201);
 		Matcher m = TOKEN.matcher(res.body());
 		assertThat(m.find()).as("응답에 token이 있어야 함").isTrue();

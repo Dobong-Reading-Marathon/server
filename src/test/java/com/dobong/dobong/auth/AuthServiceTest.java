@@ -35,7 +35,8 @@ class AuthServiceTest {
 
 	private static final Instant NOW = Instant.parse("2027-01-05T01:00:00Z");
 	private static final String PHONE = "01012345678";
-	private static final String PASSWORD = "reading2027";
+	private static final String LOGIN_ID = "hong123";
+	private static final String PASSWORD = "reading2027!";
 	private static final String IP = "203.0.113.10";
 
 	private final UserRepository userRepository = mock(UserRepository.class);
@@ -59,7 +60,11 @@ class AuthServiceTest {
 	}
 
 	private static SignupRequest request(String phone, String password) {
-		return new SignupRequest("  홍길동 ", phone, password, " D12345 ", true, null, 1);
+		return request(" Hong123 ", phone, password);
+	}
+
+	private static SignupRequest request(String loginId, String phone, String password) {
+		return new SignupRequest(loginId, "  홍길동 ", phone, password, " D12345 ", true, null, 1);
 	}
 
 	private User savedUser() {
@@ -69,11 +74,12 @@ class AuthServiceTest {
 	}
 
 	@Test
-	@DisplayName("가입하면 번호는 숫자만, 비밀번호는 BCrypt 해시로, 동의 시각과 함께 저장한다")
+	@DisplayName("가입하면 아이디는 소문자로, 번호는 숫자만, 비밀번호는 BCrypt 해시로, 동의 시각과 함께 저장한다")
 	void savesUser() {
 		authService.signup(request("010-1234-5678", PASSWORD), IP);
 
 		User user = savedUser();
+		assertThat(user.getLoginId()).isEqualTo(LOGIN_ID);
 		assertThat(user.getName()).isEqualTo("홍길동");
 		assertThat(user.getPhone()).isEqualTo(PHONE);
 		assertThat(user.getLoanMemberNo()).isEqualTo("D12345");
@@ -87,7 +93,7 @@ class AuthServiceTest {
 	@Test
 	@DisplayName("대출회원번호가 비어 있으면 null로 저장한다")
 	void blankLoanMemberNo() {
-		authService.signup(new SignupRequest("홍길동", PHONE, PASSWORD, "  ", true, null, 1), IP);
+		authService.signup(new SignupRequest(LOGIN_ID, "홍길동", PHONE, PASSWORD, "  ", true, null, 1), IP);
 
 		assertThat(savedUser().getLoanMemberNo()).isNull();
 	}
@@ -95,7 +101,7 @@ class AuthServiceTest {
 	@Test
 	@DisplayName("독서 독려 알림에 동의하면 동의 시각을 저장한다")
 	void reminderAgreed() {
-		authService.signup(new SignupRequest("홍길동", PHONE, PASSWORD, null, true, true, 1), IP);
+		authService.signup(new SignupRequest(LOGIN_ID, "홍길동", PHONE, PASSWORD, null, true, true, 1), IP);
 
 		assertThat(savedUser().getReminderAgreedAt()).isEqualTo(NOW);
 	}
@@ -103,8 +109,8 @@ class AuthServiceTest {
 	@Test
 	@DisplayName("독서 독려 알림에 동의하지 않거나 값을 보내지 않으면 null")
 	void reminderNotAgreed() {
-		authService.signup(new SignupRequest("홍길동", PHONE, PASSWORD, null, true, false, 1), IP);
-		authService.signup(new SignupRequest("홍길동", "01099998888", PASSWORD, null, true, null, 1), IP);
+		authService.signup(new SignupRequest(LOGIN_ID, "홍길동", PHONE, PASSWORD, null, true, false, 1), IP);
+		authService.signup(new SignupRequest("kim456", "홍길동", "01099998888", PASSWORD, null, true, null, 1), IP);
 
 		ArgumentCaptor<User> saved = ArgumentCaptor.forClass(User.class);
 		verify(userRepository, times(2)).saveAndFlush(saved.capture());
@@ -114,7 +120,7 @@ class AuthServiceTest {
 	@Test
 	@DisplayName("화면에 보여 준 처리방침 버전이 현재 버전과 다르면 409이고 저장하지 않는다 (F-0103)")
 	void outdatedPrivacyPolicy() {
-		SignupRequest old = new SignupRequest("홍길동", PHONE, PASSWORD, null, true, null, 2);
+		SignupRequest old = new SignupRequest(LOGIN_ID, "홍길동", PHONE, PASSWORD, null, true, null, 2);
 
 		assertThatThrownBy(() -> authService.signup(old, IP))
 				.isInstanceOf(ApiException.class).extracting("code").isEqualTo("PRIVACY_POLICY_OUTDATED");
@@ -141,6 +147,36 @@ class AuthServiceTest {
 	}
 
 	@Test
+	@DisplayName("이미 있는 아이디면 409 LOGIN_ID_TAKEN. 번호도 겹치면 아이디 오류를 먼저 알려 준다")
+	void duplicateLoginId() {
+		when(userRepository.existsByLoginId(LOGIN_ID)).thenReturn(true);
+		when(userRepository.existsByPhone(PHONE)).thenReturn(true);
+
+		assertThatThrownBy(() -> authService.signup(request(PHONE, PASSWORD), IP))
+				.isInstanceOf(ApiException.class).extracting("code").isEqualTo("LOGIN_ID_TAKEN");
+		verify(userRepository, never()).saveAndFlush(any());
+	}
+
+	@Test
+	@DisplayName("동시에 같은 아이디로 가입해 DB의 아이디 UNIQUE가 막으면 409 LOGIN_ID_TAKEN")
+	void concurrentDuplicateLoginId() {
+		when(userRepository.saveAndFlush(any())).thenThrow(new DataIntegrityViolationException(
+				"could not execute statement", new RuntimeException(
+						"duplicate key value violates unique constraint \"" + AuthService.LOGIN_ID_UNIQUE_CONSTRAINT + "\"")));
+
+		assertThatThrownBy(() -> authService.signup(request(PHONE, PASSWORD), IP))
+				.isInstanceOf(ApiException.class).extracting("code").isEqualTo("LOGIN_ID_TAKEN");
+	}
+
+	@Test
+	@DisplayName("아이디 규칙 위반이면 400 INVALID_LOGIN_ID")
+	void invalidLoginId() {
+		assertThatThrownBy(() -> authService.signup(request("admin", PHONE, PASSWORD), IP))
+				.isInstanceOf(ApiException.class).extracting("code").isEqualTo("INVALID_LOGIN_ID");
+		verify(userRepository, never()).saveAndFlush(any());
+	}
+
+	@Test
 	@DisplayName("휴대폰 번호 형식이 아니면 400 INVALID_PHONE")
 	void invalidPhone() {
 		assertThatThrownBy(() -> authService.signup(request("02-123-4567", PASSWORD), IP))
@@ -159,12 +195,12 @@ class AuthServiceTest {
 	@DisplayName("같은 IP에서 한도를 넘으면 429. 다른 IP는 영향 없음")
 	void ipLimit() {
 		for (int i = 0; i < 3; i++) { // 한도 3
-			authService.signup(request("0101111000" + i, PASSWORD), IP);
+			authService.signup(request("user" + i + "x", "0101111000" + i, PASSWORD), IP);
 		}
 
-		assertThatThrownBy(() -> authService.signup(request("01011110009", PASSWORD), IP))
+		assertThatThrownBy(() -> authService.signup(request("user9x", "01011110009", PASSWORD), IP))
 				.isInstanceOf(ApiException.class).extracting("code").isEqualTo("TOO_MANY_REQUESTS");
-		authService.signup(request("01011110009", PASSWORD), "198.51.100.1");
+		authService.signup(request("user9x", "01011110009", PASSWORD), "198.51.100.1");
 	}
 
 	// ---------------------------------------------------------------- 가입 후 자동 로그인
@@ -177,20 +213,21 @@ class AuthServiceTest {
 		verify(sessionService).issue(any(), eq(true));
 		assertThat(res.token()).isEqualTo("token-value");
 		assertThat(res.user().name()).isEqualTo("홍길동");
+		assertThat(res.user().loginId()).isEqualTo(LOGIN_ID);
 	}
 
 	// ---------------------------------------------------------------- 로그인
 
 	private User existingUser() {
-		return User.create("홍길동", PHONE, encoder.encode(PASSWORD), null, true, 1, NOW);
+		return User.create(LOGIN_ID, "홍길동", PHONE, encoder.encode(PASSWORD), null, true, 1, NOW);
 	}
 
 	@Test
 	@DisplayName("비밀번호가 맞으면 rememberMe 값대로 세션을 발급한다")
 	void loginSuccess() {
-		when(userRepository.findByPhone(PHONE)).thenReturn(Optional.of(existingUser()));
+		when(userRepository.findByLoginId(LOGIN_ID)).thenReturn(Optional.of(existingUser()));
 
-		LoginResponse res = authService.login("010-1234-5678", PASSWORD, false, IP);
+		LoginResponse res = authService.login(" HONG123 ", PASSWORD, false, IP); // 대소문자, 앞뒤 공백 무시
 
 		verify(sessionService).issue(any(), eq(false));
 		assertThat(res.token()).isEqualTo("token-value");
@@ -199,12 +236,12 @@ class AuthServiceTest {
 	}
 
 	@Test
-	@DisplayName("비밀번호가 틀리면 실패를 DB에서 한 번에 기록하고, 없는 번호와 같은 문구로 실패한다")
+	@DisplayName("비밀번호가 틀리면 실패를 DB에서 한 번에 기록하고, 없는 아이디와 같은 문구로 실패한다")
 	void loginWrongPassword() {
 		User user = existingUser();
-		when(userRepository.findByPhone(PHONE)).thenReturn(Optional.of(user));
+		when(userRepository.findByLoginId(LOGIN_ID)).thenReturn(Optional.of(user));
 
-		assertThatThrownBy(() -> authService.login(PHONE, "wrongpass1", true, IP))
+		assertThatThrownBy(() -> authService.login(LOGIN_ID, "wrongpass1", true, IP))
 				.isInstanceOf(ApiException.class)
 				.hasMessage(AuthService.INVALID_CREDENTIALS)
 				.extracting("code").isEqualTo("INVALID_CREDENTIALS");
@@ -213,11 +250,11 @@ class AuthServiceTest {
 	}
 
 	@Test
-	@DisplayName("없는 번호도 같은 문구로 실패한다 (가입 여부 노출 방지)")
-	void loginUnknownPhone() {
-		when(userRepository.findByPhone(PHONE)).thenReturn(Optional.empty());
+	@DisplayName("없는 아이디도 같은 문구로 실패한다 (가입 여부 노출 방지)")
+	void loginUnknownLoginId() {
+		when(userRepository.findByLoginId(LOGIN_ID)).thenReturn(Optional.empty());
 
-		assertThatThrownBy(() -> authService.login(PHONE, PASSWORD, true, IP))
+		assertThatThrownBy(() -> authService.login(LOGIN_ID, PASSWORD, true, IP))
 				.isInstanceOf(ApiException.class)
 				.hasMessage(AuthService.INVALID_CREDENTIALS);
 		verify(userRepository, never()).recordLoginFailure(any(), any(), anyInt(), any());
@@ -228,9 +265,9 @@ class AuthServiceTest {
 	void loginLocked() {
 		User locked = mock(User.class);
 		when(locked.isLocked(NOW)).thenReturn(true);
-		when(userRepository.findByPhone(PHONE)).thenReturn(Optional.of(locked));
+		when(userRepository.findByLoginId(LOGIN_ID)).thenReturn(Optional.of(locked));
 
-		assertThatThrownBy(() -> authService.login(PHONE, PASSWORD, true, IP))
+		assertThatThrownBy(() -> authService.login(LOGIN_ID, PASSWORD, true, IP))
 				.isInstanceOf(ApiException.class).extracting("code").isEqualTo("ACCOUNT_LOCKED");
 		verify(sessionService, never()).issue(any(), anyBoolean());
 	}
@@ -242,9 +279,9 @@ class AuthServiceTest {
 		when(user.getId()).thenReturn(7L);
 		when(user.getPasswordHash()).thenReturn(encoder.encode(PASSWORD));
 		when(user.hasLoginFailures()).thenReturn(true);
-		when(userRepository.findByPhone(PHONE)).thenReturn(Optional.of(user));
+		when(userRepository.findByLoginId(LOGIN_ID)).thenReturn(Optional.of(user));
 
-		authService.login(PHONE, PASSWORD, true, IP);
+		authService.login(LOGIN_ID, PASSWORD, true, IP);
 
 		verify(userRepository).resetLoginFailures(7L);
 	}
@@ -252,16 +289,24 @@ class AuthServiceTest {
 	@Test
 	@DisplayName("같은 IP에서 실패가 한도를 넘으면 429. 다른 IP는 영향 없음")
 	void loginIpLimit() {
-		when(userRepository.findByPhone(any())).thenReturn(Optional.empty());
+		when(userRepository.findByLoginId(any())).thenReturn(Optional.empty());
 		for (int i = 0; i < 3; i++) { // 한도 3
-			assertThatThrownBy(() -> authService.login(PHONE, PASSWORD, true, IP)).isInstanceOf(ApiException.class);
+			assertThatThrownBy(() -> authService.login(LOGIN_ID, PASSWORD, true, IP)).isInstanceOf(ApiException.class);
 		}
 
-		assertThatThrownBy(() -> authService.login(PHONE, PASSWORD, true, IP))
+		assertThatThrownBy(() -> authService.login(LOGIN_ID, PASSWORD, true, IP))
 				.isInstanceOf(ApiException.class).extracting("code").isEqualTo("TOO_MANY_REQUESTS");
 
-		when(userRepository.findByPhone(PHONE)).thenReturn(Optional.of(existingUser()));
-		assertThat(authService.login(PHONE, PASSWORD, true, "198.51.100.1").token()).isEqualTo("token-value");
+		when(userRepository.findByLoginId(LOGIN_ID)).thenReturn(Optional.of(existingUser()));
+		assertThat(authService.login(LOGIN_ID, PASSWORD, true, "198.51.100.1").token()).isEqualTo("token-value");
+	}
+
+	@Test
+	@DisplayName("전화번호를 넣으면 아이디로만 찾아서 실패한다 (전화번호는 로그인에 쓰지 않음)")
+	void loginNeverUsesPhone() {
+		assertThatThrownBy(() -> authService.login(PHONE, PASSWORD, true, IP))
+				.isInstanceOf(ApiException.class).extracting("code").isEqualTo("INVALID_CREDENTIALS");
+		verify(userRepository).findByLoginId(PHONE);
 	}
 
 	// ---------------------------------------------------------------- 로그아웃

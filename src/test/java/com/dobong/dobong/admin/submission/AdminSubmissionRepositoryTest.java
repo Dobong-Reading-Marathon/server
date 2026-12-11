@@ -30,7 +30,7 @@ class AdminSubmissionRepositoryTest {
 		// 다른 테스트나 시연용 데이터와 겹치지 않는 연도
 		long roundId = insert("INSERT INTO rounds (round_no, year, start_date, end_date) VALUES (1, 2993, '2027-01-05', '2027-11-30') RETURNING id");
 		long courseId = insert("INSERT INTO courses (round_id, name, target_pages, target_reviews, target_books) VALUES (?, '시험코스', 500, 1, 3) RETURNING id", roundId);
-		long userId = insert("INSERT INTO users (name, phone, password_hash, privacy_agreed_at, privacy_agreed_version) VALUES ('접수함시험', '01070000401', 'x', now(), 1) RETURNING id");
+		long userId = insert("INSERT INTO users (name, phone, login_id, password_hash, privacy_agreed_at, privacy_agreed_version) VALUES ('접수함시험', '01070000401', 't01070000401', 'x', now(), 1) RETURNING id");
 		long enrollmentId = insert("INSERT INTO enrollments (user_id, round_id, course_id) VALUES (?, ?, ?) RETURNING id", userId, roundId, courseId);
 		long bookId = insert("INSERT INTO books (title, author, total_pages) VALUES ('접수함 시험 책', '저자', 300) RETURNING id");
 		long enrollmentBookId = insert("INSERT INTO enrollment_books (enrollment_id, book_id, is_library_owned) VALUES (?, ?, true) RETURNING id", enrollmentId, bookId);
@@ -54,7 +54,7 @@ class AdminSubmissionRepositoryTest {
 	void detailHasReviewAndLength() {
 		long roundId = insert("INSERT INTO rounds (round_no, year, start_date, end_date) VALUES (1, 2992, '2027-01-05', '2027-11-30') RETURNING id");
 		long courseId = insert("INSERT INTO courses (round_id, name, target_pages, target_reviews, target_books) VALUES (?, '시험코스', 500, 1, 3) RETURNING id", roundId);
-		long userId = insert("INSERT INTO users (name, phone, password_hash, privacy_agreed_at, privacy_agreed_version) VALUES ('상세시험', '01070000402', 'x', now(), 1) RETURNING id");
+		long userId = insert("INSERT INTO users (name, phone, login_id, password_hash, privacy_agreed_at, privacy_agreed_version) VALUES ('상세시험', '01070000402', 't01070000402', 'x', now(), 1) RETURNING id");
 		long enrollmentId = insert("INSERT INTO enrollments (user_id, round_id, course_id) VALUES (?, ?, ?) RETURNING id", userId, roundId, courseId);
 		long bookId = insert("INSERT INTO books (title, author, total_pages) VALUES ('상세 시험 책', '시험 저자', 300) RETURNING id");
 		long enrollmentBookId = insert("INSERT INTO enrollment_books (enrollment_id, book_id, is_library_owned) VALUES (?, ?, true) RETURNING id", enrollmentId, bookId);

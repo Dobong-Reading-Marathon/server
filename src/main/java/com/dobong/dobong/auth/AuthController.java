@@ -30,7 +30,7 @@ public class AuthController {
 	@PostMapping("/api/auth/login")
 	public LoginResponse login(@Valid @RequestBody LoginRequest request, HttpServletRequest http) {
 		boolean rememberMe = Boolean.TRUE.equals(request.rememberMe());
-		return authService.login(request.phone(), request.password(), rememberMe, ClientIp.of(http));
+		return authService.login(request.loginId(), request.password(), rememberMe, ClientIp.of(http));
 	}
 
 	// [F-0102] 로그아웃. 로그인 필요 (SecurityConfig의 /api/** 규칙)

@@ -20,10 +20,11 @@ import org.springframework.jdbc.core.JdbcTemplate;
  * 실제 서버를 띄우고 HTTP로 회원가입을 확인. 로컬 DB가 필요 (docker compose up -d).
  * 테스트가 만든 회원은 끝나고 지움.
  */
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+// 가입 요청이 많은 테스트라 IP 가입 한도를 넉넉히 (다른 통합 테스트와 한도를 같이 쓰지 않게 따로 띄움)
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = "app.signup.ip-limit=1000")
 class SignupIntegrationTest {
 
-	private static final String PASSWORD = "reading2027";
+	private static final String PASSWORD = "reading2027!";
 
 	@Value("${local.server.port}")
 	private int port;
@@ -33,16 +34,18 @@ class SignupIntegrationTest {
 
 	private final HttpClient http = HttpClient.newHttpClient();
 	private String phone;
+	private String loginId;
 
 	@BeforeEach
 	void setUp() {
-		// 실제 번호와 겹치지 않게 테스트마다 무작위 번호
+		// 실제 번호와 겹치지 않게 테스트마다 무작위 번호. 아이디는 번호로 만듦
 		phone = "0109" + String.format("%07d", ThreadLocalRandom.current().nextInt(10_000_000));
+		loginId = "t" + phone;
 	}
 
 	@AfterEach
 	void cleanUp() {
-		jdbc.update("DELETE FROM users WHERE phone = ?", phone);
+		jdbc.update("DELETE FROM users WHERE phone = ? OR login_id = ?", phone, loginId);
 	}
 
 	@Test
@@ -51,7 +54,8 @@ class SignupIntegrationTest {
 		HttpResponse<String> res = signup(body("홍길동", phone, PASSWORD, true));
 
 		assertThat(res.statusCode()).isEqualTo(201);
-		assertThat(res.body()).contains("\"name\":\"홍길동\"").doesNotContain(phone).doesNotContain(PASSWORD);
+		assertThat(res.body()).contains("\"name\":\"홍길동\"").contains("\"loginId\":\"" + loginId + "\"")
+				.doesNotContain("\"phone\"").doesNotContain(PASSWORD);
 		// F-0102: 가입 직후 바로 로그인된 상태 (토큰, 내 정보)
 		assertThat(res.body()).contains("\"token\"").contains("\"user\"");
 
@@ -64,11 +68,55 @@ class SignupIntegrationTest {
 	void duplicateWithHyphens() throws Exception {
 		assertThat(signup(body("홍길동", phone, PASSWORD, true)).statusCode()).isEqualTo(201);
 
+		// 아이디는 다르게 (아이디가 겹치면 아이디 오류가 먼저 나옴)
 		String hyphenated = phone.substring(0, 3) + "-" + phone.substring(3, 7) + "-" + phone.substring(7);
-		HttpResponse<String> res = signup(body("홍길동", hyphenated, PASSWORD, true));
+		HttpResponse<String> res = signup(bodyWithLoginId(loginId + "b", hyphenated, PASSWORD));
 
 		assertThat(res.statusCode()).isEqualTo(409);
 		assertThat(res.body()).contains("PHONE_ALREADY_REGISTERED");
+	}
+
+	@Test
+	@DisplayName("다른 번호여도 같은 아이디(대소문자만 다름)로 가입하면 409 LOGIN_ID_TAKEN")
+	void duplicateLoginId() throws Exception {
+		assertThat(signup(body("홍길동", phone, PASSWORD, true)).statusCode()).isEqualTo(201);
+
+		String otherPhone = "0108" + phone.substring(4);
+		try {
+			HttpResponse<String> res = signup(bodyWithLoginId(loginId.toUpperCase(), otherPhone, PASSWORD));
+			assertThat(res.statusCode()).isEqualTo(409);
+			assertThat(res.body()).contains("LOGIN_ID_TAKEN");
+		} finally {
+			jdbc.update("DELETE FROM users WHERE phone = ?", otherPhone);
+		}
+	}
+
+	@Test
+	@DisplayName("대문자 아이디는 소문자로 저장된다")
+	void loginIdLowercased() throws Exception {
+		assertThat(signup(bodyWithLoginId(loginId.toUpperCase(), phone, PASSWORD)).statusCode()).isEqualTo(201);
+
+		String saved = jdbc.queryForObject("SELECT login_id FROM users WHERE phone = ?", String.class, phone);
+		assertThat(saved).isEqualTo(loginId);
+	}
+
+	@Test
+	@DisplayName("규칙에 맞지 않거나 사칭할 수 있는 아이디는 400 INVALID_LOGIN_ID, 회원이 만들어지지 않는다")
+	void invalidLoginId() throws Exception {
+		// 자세한 규칙은 LoginIdsTest. 여기서는 형식 위반과 금지 아이디 하나씩
+		for (String bad : new String[] {"1abc", "admin"}) {
+			HttpResponse<String> res = signup(bodyWithLoginId(bad, phone, PASSWORD));
+			assertThat(res.statusCode()).as(bad).isEqualTo(400);
+			assertThat(res.body()).as(bad).contains("INVALID_LOGIN_ID");
+		}
+		Integer count = jdbc.queryForObject("SELECT count(*) FROM users WHERE phone = ?", Integer.class, phone);
+		assertThat(count).isZero();
+	}
+
+	@Test
+	@DisplayName("특수문자가 없는 비밀번호는 400 INVALID_PASSWORD")
+	void passwordRules() throws Exception {
+		assertThat(signup(body("홍길동", phone, "reading2027", true)).body()).contains("INVALID_PASSWORD");
 	}
 
 	@Test
@@ -102,16 +150,23 @@ class SignupIntegrationTest {
 		assertThat(res.body()).doesNotContain("secretpw99");
 	}
 
+	// 아이디는 "t" + 전화번호
 	private static String body(String name, String phone, String password, boolean agreed) {
 		return """
-				{"name":"%s","phone":"%s","password":"%s","privacyAgreed":%s,"privacyPolicyVersion":1}"""
-				.formatted(name, phone, password, agreed);
+				{"loginId":"t%s","name":"%s","phone":"%s","password":"%s","privacyAgreed":%s,"privacyPolicyVersion":1}"""
+				.formatted(phone, name, phone, password, agreed);
+	}
+
+	private static String bodyWithLoginId(String loginId, String phone, String password) {
+		return """
+				{"loginId":"%s","name":"홍길동","phone":"%s","password":"%s","privacyAgreed":true,"privacyPolicyVersion":1}"""
+				.formatted(loginId, phone, password);
 	}
 
 	private static String bodyWithReminder(String phone, boolean reminder) {
 		return """
-				{"name":"홍길동","phone":"%s","password":"%s","privacyAgreed":true,"privacyPolicyVersion":1,"reminderAgreed":%s}"""
-				.formatted(phone, PASSWORD, reminder);
+				{"loginId":"t%s","name":"홍길동","phone":"%s","password":"%s","privacyAgreed":true,"privacyPolicyVersion":1,"reminderAgreed":%s}"""
+				.formatted(phone, phone, PASSWORD, reminder);
 	}
 
 	private Object reminderAgreedAt(String phone) {

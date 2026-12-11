@@ -10,10 +10,15 @@ import jakarta.validation.constraints.Size;
 /**
  * 회원가입 요청 (F-0101)
  *
- * 여기서는 빈 값, 길이, 글자 종류만 검사. 전화번호 형식과 비밀번호 규칙은 서비스에서 검사.
+ * 여기서는 빈 값, 길이, 글자 종류만 검사. 아이디·전화번호 형식과 비밀번호 규칙은 서비스에서 검사.
  * toString은 개인정보가 로그에 찍히지 않게 가림.
  */
 public record SignupRequest(
+		// 영문 소문자로 시작, 영문 소문자·숫자·_, 4~20자 (LoginIds). 대문자는 소문자로 바꿔 저장
+		@NotBlank(message = "아이디를 입력해 주세요.")
+		@Size(max = 50, message = "아이디는 20자 이하로 입력해 주세요.")
+		String loginId,
+
 		@NotBlank(message = "이름을 입력해 주세요.")
 		@Size(max = 50, message = "이름은 50자 이하로 입력해 주세요.")
 		@Pattern(regexp = "^[^\\p{Cntrl}<>]*$", message = "이름에 사용할 수 없는 문자가 있습니다.")
@@ -45,7 +50,7 @@ public record SignupRequest(
 
 	@Override
 	public String toString() {
-		return "SignupRequest[name=***, phone=***, password=***, loanMemberNo=***, privacyAgreed=" + privacyAgreed
+		return "SignupRequest[loginId=***, name=***, phone=***, password=***, loanMemberNo=***, privacyAgreed=" + privacyAgreed
 				+ ", reminderAgreed=" + reminderAgreed + ", privacyPolicyVersion=" + privacyPolicyVersion + "]";
 	}
 }

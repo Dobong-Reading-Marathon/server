@@ -27,10 +27,14 @@ public class User {
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
 	private Long id;
 
+	// 로그인 아이디. 소문자로 정리한 값 (LoginIds, V10)
+	@Column(name = "login_id", nullable = false, length = 20, unique = true)
+	private String loginId;
+
 	@Column(nullable = false, length = 50)
 	private String name;
 
-	// 숫자만 저장 (예: 01012345678). 로그인 아이디 역할
+	// 숫자만 저장 (예: 01012345678). 참가자 식별용: 중복 가입 방지, 관리자 검색. 로그인에는 쓰지 않음
 	@Column(nullable = false, length = 20, unique = true)
 	private String phone;
 
@@ -72,13 +76,14 @@ public class User {
 	/**
 	 * 회원가입
 	 *
-	 * phone은 PhoneNumbers로 정리한 값, passwordHash는 이미 해시한 값을 넣음.
+	 * loginId는 LoginIds로 정리한 값, phone은 PhoneNumbers로 정리한 값, passwordHash는 이미 해시한 값을 넣음.
 	 * reminderAgreed가 true면 알림 동의 시각을 now로 남김.
 	 * privacyPolicyVersion은 동의한 처리방침 버전 (현재 버전).
 	 */
-	public static User create(String name, String phone, String passwordHash, String loanMemberNo,
+	public static User create(String loginId, String name, String phone, String passwordHash, String loanMemberNo,
 			boolean reminderAgreed, int privacyPolicyVersion, Instant now) {
 		User user = new User();
+		user.loginId = loginId;
 		user.name = name;
 		user.phone = phone;
 		user.passwordHash = passwordHash;

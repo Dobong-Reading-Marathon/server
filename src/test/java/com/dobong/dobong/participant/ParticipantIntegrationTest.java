@@ -207,7 +207,7 @@ class ParticipantIntegrationTest {
 
 	private String signup(String phone) throws Exception {
 		return token(post("/api/auth/signup", """
-				{"name":"홍길동","phone":"%s","password":"reading2027","privacyAgreed":true,"privacyPolicyVersion":1}""".formatted(phone)));
+				{"loginId":"t%1$s","name":"홍길동","phone":"%s","password":"reading2027!","privacyAgreed":true,"privacyPolicyVersion":1}""".formatted(phone)));
 	}
 
 	private static String token(HttpResponse<String> response) {

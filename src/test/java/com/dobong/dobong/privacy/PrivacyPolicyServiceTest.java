@@ -82,7 +82,7 @@ class PrivacyPolicyServiceTest {
 	@Test
 	@DisplayName("내 동의 내역: 동의한 버전과 일시, 현재 버전, 알림 동의를 돌려준다")
 	void myConsent() {
-		User user = User.create("홍길동", "01012345678", "hash", null, true, 1, NOW);
+		User user = User.create("hong123", "홍길동", "01012345678", "hash", null, true, 1, NOW);
 		when(userRepository.findById(7L)).thenReturn(Optional.of(user));
 		when(policyRepository.findFirstByEffectiveFromLessThanEqualOrderByVersionDesc(TODAY_KST))
 				.thenReturn(Optional.of(policy(2, TODAY_KST)));

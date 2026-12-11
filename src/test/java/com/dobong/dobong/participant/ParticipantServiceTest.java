@@ -161,8 +161,8 @@ class ParticipantServiceTest {
 	}
 
 	private long user(String name, String phone) {
-		return insert("INSERT INTO users (name, phone, password_hash, privacy_agreed_at, privacy_agreed_version) VALUES (?, ?, 'x', now(), 1) RETURNING id",
-				name, phone);
+		return insert("INSERT INTO users (name, phone, login_id, password_hash, privacy_agreed_at, privacy_agreed_version) VALUES (?, ?, 't' || ?, 'x', now(), 1) RETURNING id",
+				name, phone, phone);
 	}
 
 	private long enroll(long userId, long round, long course, String status, String certificateNo) {
