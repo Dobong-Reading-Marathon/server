@@ -83,6 +83,8 @@ public class SecurityConfig {
 						.requestMatchers("/error").permitAll()
 						// 로그인 없이 열 주소 (기능이 늘면 이 자리에 추가)
 						.requestMatchers(HttpMethod.POST, "/api/auth/signup", "/api/auth/login").permitAll()
+						// 아이디 찾기. 로그인 전에 쓰는 기능
+						.requestMatchers(HttpMethod.POST, "/api/auth/login-id/find").permitAll()
 						.requestMatchers(HttpMethod.GET, "/api/rounds/current").permitAll()
 						// 개인정보 처리방침 전문 (F-0103). 가입 전에 봐야 함
 						.requestMatchers(HttpMethod.GET, "/api/privacy-policy").permitAll()

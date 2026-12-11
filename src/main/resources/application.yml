@@ -40,6 +40,12 @@ app:
   admin:
     # 관리자 로그인(F-0104): 로그인 후 8시간 지나면 만료 (연장 없음). 잠금·IP 제한은 위 app.auth 값을 같이 씀
     session-max: 8h
+  login-id-find:
+    # 아이디 찾기: 같은 IP 10분에 10번, 같은 전화번호 1시간에 5번까지 (성공·실패 모두 셈)
+    ip-limit: 10
+    ip-window: 10m
+    phone-limit: 5
+    phone-window: 1h
   signup:
     # 같은 IP에서 1시간에 가입 요청 30번까지 (도서관 와이파이처럼 여러 명이 IP를 같이 써도 버틸 만큼)
     ip-limit: 30
