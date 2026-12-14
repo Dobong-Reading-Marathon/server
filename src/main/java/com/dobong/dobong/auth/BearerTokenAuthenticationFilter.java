@@ -21,6 +21,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
  * 주소에 따라 세션 테이블 하나만 조회 (F-0104)
  * - /api/admin/ 주소: 관리자 세션(admin_sessions)만 → ROLE_ADMIN
  * - 그 밖: 참가자 세션(auth_sessions)만 → ROLE_USER
+ *   임시 비밀번호로 로그인한 세션은 ROLE_PASSWORD_CHANGE만 (F-0105). 비밀번호 변경·내 정보·로그아웃만 가능
  * 그래서 참가자 토큰을 관리자 주소에, 관리자 토큰을 참가자 주소에 보내면 찾지 못해 로그인 안 한 상태가 됨.
  *
  * 토큰이 없거나 틀리거나 만료됐으면 로그인 안 한 상태로 다음 단계로 넘김.
@@ -34,6 +35,8 @@ public class BearerTokenAuthenticationFilter extends OncePerRequestFilter {
 	private static final String PREFIX = "Bearer ";
 	private static final String ADMIN_PATH = "/api/admin";
 	private static final List<SimpleGrantedAuthority> USER_AUTHORITIES = List.of(new SimpleGrantedAuthority("ROLE_USER"));
+	private static final List<SimpleGrantedAuthority> PASSWORD_CHANGE_AUTHORITIES =
+			List.of(new SimpleGrantedAuthority("ROLE_PASSWORD_CHANGE"));
 	private static final List<SimpleGrantedAuthority> ADMIN_AUTHORITIES = List.of(new SimpleGrantedAuthority("ROLE_ADMIN"));
 
 	private final SessionService sessionService;
@@ -53,7 +56,8 @@ public class BearerTokenAuthenticationFilter extends OncePerRequestFilter {
 			if (isAdminPath(request)) {
 				adminSessionService.authenticate(token).ifPresent(admin -> login(admin, ADMIN_AUTHORITIES));
 			} else {
-				sessionService.authenticate(token).ifPresent(user -> login(user, USER_AUTHORITIES));
+				sessionService.authenticate(token).ifPresent(user ->
+						login(user, user.passwordChangeRequired() ? PASSWORD_CHANGE_AUTHORITIES : USER_AUTHORITIES));
 			}
 		}
 		chain.doFilter(request, response);

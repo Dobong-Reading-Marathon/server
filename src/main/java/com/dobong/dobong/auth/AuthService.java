@@ -123,8 +123,7 @@ public class AuthService {
 			throw invalidCredentials();
 		}
 		if (user.isLocked(now)) {
-			throw ApiException.tooManyRequests("ACCOUNT_LOCKED", "비밀번호를 여러 번 틀려 로그인이 잠시 막혔습니다. "
-					+ authProperties.lockDuration().toMinutes() + "분 뒤에 다시 시도하거나 도서관에 문의해 주세요.");
+			throw accountLocked(authProperties);
 		}
 		if (!passwordEncoder.matches(password, user.getPasswordHash())) {
 			userRepository.recordLoginFailure(user.getId(), now, authProperties.maxFailedAttempts(),
@@ -134,16 +133,31 @@ public class AuthService {
 			throw invalidCredentials();
 		}
 
+		// 임시 비밀번호가 만료됨 (F-0105). 비밀번호가 맞을 때만 알려 줌 (틀리면 위에서 평소처럼 401)
+		if (user.isTempPasswordExpired(now)) {
+			throw ApiException.unauthorized("TEMP_PASSWORD_EXPIRED", "임시 비밀번호가 만료되었습니다. 도서관에 다시 문의해 주세요.");
+		}
+
 		if (user.hasLoginFailures()) {
 			userRepository.resetLoginFailures(user.getId());
 		}
-		log.info("로그인 userId={} rememberMe={}", user.getId(), rememberMe);
-		return loginResponse(user, sessionService.issue(user.getId(), rememberMe));
+		log.info("로그인 userId={} rememberMe={} temporary={}", user.getId(), rememberMe, user.isMustChangePassword());
+		// 임시 비밀번호로 로그인하면 비밀번호 변경 전용 세션 (F-0105)
+		SessionService.IssuedSession session = user.isMustChangePassword()
+				? sessionService.issueForPasswordChange(user.getId(), rememberMe)
+				: sessionService.issue(user.getId(), rememberMe);
+		return loginResponse(user, session);
 	}
 
 	// [F-0102] 로그아웃. 이 토큰(세션)만 무효로 만듦
 	public void logout(AuthPrincipal principal) {
 		sessionService.revoke(principal.sessionId());
+	}
+
+	// 비밀번호를 여러 번 틀려 잠긴 계정 (로그인, 비밀번호 변경에서 같은 문구)
+	public static ApiException accountLocked(AuthProperties properties) {
+		return ApiException.tooManyRequests("ACCOUNT_LOCKED", "비밀번호를 여러 번 틀려 로그인이 잠시 막혔습니다. "
+				+ properties.lockDuration().toMinutes() + "분 뒤에 다시 시도하거나 도서관에 문의해 주세요.");
 	}
 
 	private static LoginResponse loginResponse(User user, SessionService.IssuedSession session) {
