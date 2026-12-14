@@ -175,4 +175,22 @@ class SessionServiceTest {
 
 		assertThat(issued.toString()).doesNotContain(issued.token());
 	}
+
+	@Test
+	@DisplayName("임시 비밀번호 로그인 세션은 passwordChangeRequired, 일반 세션은 아님 (F-0105)")
+	void passwordChangeSession() {
+		SessionService.IssuedSession issued = service.issueForPasswordChange(1L, false);
+		ArgumentCaptor<AuthSession> saved = ArgumentCaptor.forClass(AuthSession.class);
+		verify(repository).save(saved.capture());
+		AuthSession session = saved.getValue();
+		assertThat(session.isPasswordChangeRequired()).isTrue();
+		when(repository.findByTokenHash(SessionTokens.hash(issued.token()))).thenReturn(Optional.of(session));
+
+		assertThat(service.authenticate(issued.token())).get()
+				.extracting(AuthPrincipal::passwordChangeRequired).isEqualTo(true);
+
+		session.clearPasswordChangeRequired();
+		assertThat(service.authenticate(issued.token())).get()
+				.extracting(AuthPrincipal::passwordChangeRequired).isEqualTo(false);
+	}
 }

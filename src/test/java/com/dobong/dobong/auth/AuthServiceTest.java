@@ -236,6 +236,46 @@ class AuthServiceTest {
 	}
 
 	@Test
+	@DisplayName("임시 비밀번호로 로그인하면 비밀번호 변경 전용 세션을 발급하고 mustChangePassword true (F-0105)")
+	void loginWithTemporaryPassword() {
+		User user = existingUser();
+		user.resetPassword(encoder.encode("k7mq4tx9!a"), NOW.plusSeconds(3600), 3L, NOW);
+		when(userRepository.findByLoginId(LOGIN_ID)).thenReturn(Optional.of(user));
+		when(sessionService.issueForPasswordChange(any(), anyBoolean()))
+				.thenReturn(new SessionService.IssuedSession("temp-token", NOW.plusSeconds(60)));
+
+		LoginResponse res = authService.login(LOGIN_ID, "k7mq4tx9!a", true, IP);
+
+		verify(sessionService).issueForPasswordChange(any(), eq(true));
+		verify(sessionService, never()).issue(any(), anyBoolean());
+		assertThat(res.user().mustChangePassword()).isTrue();
+	}
+
+	@Test
+	@DisplayName("임시 비밀번호가 만료됐으면 비밀번호가 맞아도 401 TEMP_PASSWORD_EXPIRED, 세션 없음")
+	void loginWithExpiredTemporaryPassword() {
+		User user = existingUser();
+		user.resetPassword(encoder.encode("k7mq4tx9!a"), NOW.minusSeconds(1), 3L, NOW.minusSeconds(3600));
+		when(userRepository.findByLoginId(LOGIN_ID)).thenReturn(Optional.of(user));
+
+		assertThatThrownBy(() -> authService.login(LOGIN_ID, "k7mq4tx9!a", true, IP))
+				.isInstanceOf(ApiException.class).extracting("code").isEqualTo("TEMP_PASSWORD_EXPIRED");
+		verify(sessionService, never()).issue(any(), anyBoolean());
+		verify(sessionService, never()).issueForPasswordChange(any(), anyBoolean());
+	}
+
+	@Test
+	@DisplayName("만료된 임시 비밀번호라도 비밀번호가 틀리면 평소처럼 401 INVALID_CREDENTIALS")
+	void loginWithExpiredTemporaryPasswordWrong() {
+		User user = existingUser();
+		user.resetPassword(encoder.encode("k7mq4tx9!a"), NOW.minusSeconds(1), 3L, NOW.minusSeconds(3600));
+		when(userRepository.findByLoginId(LOGIN_ID)).thenReturn(Optional.of(user));
+
+		assertThatThrownBy(() -> authService.login(LOGIN_ID, "wrong-pass1!", true, IP))
+				.isInstanceOf(ApiException.class).extracting("code").isEqualTo("INVALID_CREDENTIALS");
+	}
+
+	@Test
 	@DisplayName("비밀번호가 틀리면 실패를 DB에서 한 번에 기록하고, 없는 아이디와 같은 문구로 실패한다")
 	void loginWrongPassword() {
 		User user = existingUser();

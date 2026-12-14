@@ -3,10 +3,10 @@ package com.dobong.dobong.auth;
 import com.dobong.dobong.auth.dto.FindLoginIdResponse;
 import com.dobong.dobong.common.ApiException;
 import com.dobong.dobong.common.FixedWindowRateLimiter;
+import com.dobong.dobong.common.PersonNames;
 import com.dobong.dobong.common.PhoneNumbers;
 import com.dobong.dobong.user.User;
 import com.dobong.dobong.user.UserRepository;
-import java.text.Normalizer;
 import java.time.Clock;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -53,7 +53,7 @@ public class LoginIdFindService {
 			throw tooMany();
 		}
 		User user = userRepository.findByPhone(phone).orElse(null);
-		if (user == null || !sameName(user.getName(), rawName)) {
+		if (user == null || !PersonNames.same(user.getName(), rawName)) {
 			throw notFound();
 		}
 		log.info("아이디 찾기 userId={}", user.getId());
@@ -76,18 +76,6 @@ public class LoginIdFindService {
 		int hidden = Math.max(MIN_HIDDEN, Math.round(length / 3f));
 		int front = (length - hidden + 1) / 2;
 		return loginId.substring(0, front) + "*".repeat(hidden) + loginId.substring(front + hidden);
-	}
-
-	// 앞뒤 공백 무시. 한글은 기기마다 조합 방식(NFC/NFD)이 다를 수 있어 같은 형태로 맞춰 비교
-	static boolean sameName(String saved, String input) {
-		if (input == null) {
-			return false;
-		}
-		return normalize(saved).equals(normalize(input));
-	}
-
-	private static String normalize(String name) {
-		return Normalizer.normalize(name.strip(), Normalizer.Form.NFC);
 	}
 
 	private static ApiException notFound() {

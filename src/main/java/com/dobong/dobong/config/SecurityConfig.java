@@ -13,6 +13,8 @@ import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
@@ -31,6 +33,7 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
  *
  * /api/admin/** : 관리자(ROLE_ADMIN)만. 관리자 토큰은 이 주소에서만 확인됨 (BearerTokenAuthenticationFilter)
  * 그 밖의 /api/** : 로그인한 참가자(ROLE_USER)만
+ *   임시 비밀번호로 로그인한 참가자(ROLE_PASSWORD_CHANGE)는 내 정보, 비밀번호 변경, 로그아웃만 (F-0105)
  * 로그인 없이 열어야 하는 주소(가입, 로그인 등)는 각 기능 PR에서 permitAll 줄을 이 위에 추가한다
  * 나머지: 모두 거부
  *
@@ -74,8 +77,14 @@ public class SecurityConfig {
 				.exceptionHandling(e -> e
 						.authenticationEntryPoint((req, res, ex) ->
 								writeError(res, HttpServletResponse.SC_UNAUTHORIZED, "UNAUTHORIZED", "로그인이 필요합니다."))
-						.accessDeniedHandler((req, res, ex) ->
-								writeError(res, HttpServletResponse.SC_FORBIDDEN, "FORBIDDEN", "권한이 없습니다.")))
+						.accessDeniedHandler((req, res, ex) -> {
+							if (isPasswordChangeOnly()) {
+								writeError(res, HttpServletResponse.SC_FORBIDDEN, "PASSWORD_CHANGE_REQUIRED",
+										"새 비밀번호를 정해 주세요.");
+							} else {
+								writeError(res, HttpServletResponse.SC_FORBIDDEN, "FORBIDDEN", "권한이 없습니다.");
+							}
+						}))
 				.authorizeHttpRequests(auth -> auth
 						// 브라우저가 실제 요청 전에 보내는 CORS 사전 확인 요청
 						.requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
@@ -91,6 +100,10 @@ public class SecurityConfig {
 						// 관리자 로그인 (F-0104). 아래 관리자 규칙보다 먼저 와야 함
 						.requestMatchers(HttpMethod.POST, "/api/admin/auth/login").permitAll()
 						.requestMatchers("/api/admin/**").hasRole("ADMIN")
+						// 임시 비밀번호로 로그인한 상태에서도 쓸 수 있는 주소 (F-0105). 아래 ROLE_USER 규칙보다 먼저
+						.requestMatchers(HttpMethod.GET, "/api/users/me").hasAnyRole("USER", "PASSWORD_CHANGE")
+						.requestMatchers(HttpMethod.PUT, "/api/users/me/password").hasAnyRole("USER", "PASSWORD_CHANGE")
+						.requestMatchers(HttpMethod.POST, "/api/auth/logout").hasAnyRole("USER", "PASSWORD_CHANGE")
 						.requestMatchers("/api/**").hasRole("USER")
 						.anyRequest().denyAll())
 				// Authorization: Bearer 토큰을 읽어 로그인한 참가자(F-0102) 또는 관리자(F-0104)를 확인
@@ -112,6 +125,13 @@ public class SecurityConfig {
 		UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
 		source.registerCorsConfiguration("/api/**", config);
 		return source;
+	}
+
+	// 임시 비밀번호로 로그인한 세션인지 (BearerTokenAuthenticationFilter가 ROLE_PASSWORD_CHANGE만 줌)
+	private static boolean isPasswordChangeOnly() {
+		Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+		return auth != null && auth.getAuthorities().stream()
+				.anyMatch(a -> "ROLE_PASSWORD_CHANGE".equals(a.getAuthority()));
 	}
 
 	/** 401, 403을 GlobalExceptionHandler와 같은 형식으로 보낸다. 문구는 고정값만 쓴다 (사용자 입력을 넣지 않음). */

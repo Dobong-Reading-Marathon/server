@@ -35,12 +35,23 @@ public class SessionService {
 
 	@Transactional
 	public IssuedSession issue(Long userId, boolean rememberMe) {
+		return issue(userId, rememberMe, false);
+	}
+
+	// 임시 비밀번호로 로그인한 세션 (F-0105). 비밀번호를 바꾸기 전까지 변경 전용
+	@Transactional
+	public IssuedSession issueForPasswordChange(Long userId, boolean rememberMe) {
+		return issue(userId, rememberMe, true);
+	}
+
+	private IssuedSession issue(Long userId, boolean rememberMe, boolean passwordChangeRequired) {
 		Instant now = clock.instant();
 		// 만료 세션 정리. 서버가 쉬다 깨어나는 환경(Cloud Run)이라 예약 작업 대신 로그인할 때 정리
 		sessionRepository.deleteAllExpired(now);
 
 		String token = SessionTokens.newToken();
-		AuthSession session = AuthSession.create(SessionTokens.hash(token), userId, rememberMe, now, properties);
+		AuthSession session = AuthSession.create(SessionTokens.hash(token), userId, rememberMe, passwordChangeRequired,
+				now, properties);
 		sessionRepository.save(session);
 		return new IssuedSession(token, session.getExpiresAt());
 	}
@@ -64,7 +75,20 @@ public class SessionService {
 		if (session.getLastUsedAt().plus(TOUCH_INTERVAL).isBefore(now)) {
 			session.touch(now, properties.rememberIdle());
 		}
-		return Optional.of(new AuthPrincipal(session.getUserId(), session.getId()));
+		return Optional.of(new AuthPrincipal(session.getUserId(), session.getId(), session.isPasswordChangeRequired()));
+	}
+
+	// 이 회원의 모든 기기 로그아웃 (관리자 비밀번호 초기화)
+	@Transactional
+	public void revokeAllForUser(Long userId) {
+		sessionRepository.deleteAllByUserId(userId);
+	}
+
+	// 비밀번호를 바꾼 뒤: 지금 세션만 남기고 일반 세션으로, 다른 기기는 로그아웃
+	@Transactional
+	public void keepOnlyAfterPasswordChange(Long userId, Long sessionId) {
+		sessionRepository.deleteOthers(userId, sessionId);
+		sessionRepository.findById(sessionId).ifPresent(AuthSession::clearPasswordChangeRequired);
 	}
 
 	@Transactional

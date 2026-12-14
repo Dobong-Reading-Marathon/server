@@ -55,9 +55,20 @@ public class User {
 	@Column(name = "reminder_agreed_at")
 	private Instant reminderAgreedAt;
 
-	// 관리자가 임시 비밀번호로 초기화했을 때 true (기능 F-0105)
+	// 관리자가 임시 비밀번호로 초기화했을 때 true. 참가자가 비밀번호를 바꾸면 false (F-0105)
 	@Column(name = "must_change_password", nullable = false)
 	private boolean mustChangePassword;
+
+	// 임시 비밀번호 만료 시각. 임시 비밀번호 상태가 아니면 null (F-0105, V12)
+	@Column(name = "temp_password_expires_at")
+	private Instant tempPasswordExpiresAt;
+
+	// 마지막으로 비밀번호를 초기화한 시각과 관리자 admins.id (F-0105, V12)
+	@Column(name = "password_reset_at")
+	private Instant passwordResetAt;
+
+	@Column(name = "password_reset_by")
+	private Long passwordResetBy;
 
 	// 연속 로그인 실패 횟수. 성공하면 0 (V4)
 	@Column(name = "failed_login_count", nullable = false)
@@ -96,6 +107,33 @@ public class User {
 		user.createdAt = now;
 		user.updatedAt = now;
 		return user;
+	}
+
+	/**
+	 * 관리자가 임시 비밀번호로 초기화 (F-0105)
+	 * - 임시 비밀번호 상태, 만료 시각, 초기화한 관리자·시각 기록
+	 * - 로그인 실패 횟수와 잠금 해제 (임시 비밀번호로 바로 로그인할 수 있게)
+	 */
+	public void resetPassword(String temporaryPasswordHash, Instant expiresAt, Long adminId, Instant now) {
+		this.passwordHash = temporaryPasswordHash;
+		this.mustChangePassword = true;
+		this.tempPasswordExpiresAt = expiresAt;
+		this.passwordResetAt = now;
+		this.passwordResetBy = adminId;
+		this.failedLoginCount = 0;
+		this.lockedUntil = null;
+	}
+
+	// 참가자가 새 비밀번호로 변경. 임시 비밀번호 상태 해제
+	public void changePassword(String newPasswordHash) {
+		this.passwordHash = newPasswordHash;
+		this.mustChangePassword = false;
+		this.tempPasswordExpiresAt = null;
+	}
+
+	// 임시 비밀번호 상태인데 만료 시각이 지났는지
+	public boolean isTempPasswordExpired(Instant now) {
+		return mustChangePassword && tempPasswordExpiresAt != null && !tempPasswordExpiresAt.isAfter(now);
 	}
 
 	public boolean isLocked(Instant now) {

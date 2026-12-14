@@ -48,6 +48,10 @@ public class AuthSession {
 	@Column(name = "absolute_expires_at", nullable = false)
 	private Instant absoluteExpiresAt;
 
+	// 임시 비밀번호로 로그인한 세션 (F-0105, V12). 비밀번호를 바꾸기 전까지 변경 전용
+	@Column(name = "password_change_required", nullable = false)
+	private boolean passwordChangeRequired;
+
 	/**
 	 * 새 세션
 	 *
@@ -55,7 +59,13 @@ public class AuthSession {
 	 * rememberMe false: 만료 = 지금 + sessionMax, 연장 없음
 	 */
 	static AuthSession create(String tokenHash, Long userId, boolean rememberMe, Instant now, AuthProperties props) {
+		return create(tokenHash, userId, rememberMe, false, now, props);
+	}
+
+	static AuthSession create(String tokenHash, Long userId, boolean rememberMe, boolean passwordChangeRequired,
+			Instant now, AuthProperties props) {
 		AuthSession s = new AuthSession();
+		s.passwordChangeRequired = passwordChangeRequired;
 		s.tokenHash = tokenHash;
 		s.userId = userId;
 		s.rememberMe = rememberMe;
@@ -69,6 +79,11 @@ public class AuthSession {
 			s.expiresAt = s.absoluteExpiresAt;
 		}
 		return s;
+	}
+
+	// 비밀번호를 바꾼 뒤 이 세션을 일반 세션으로
+	void clearPasswordChangeRequired() {
+		this.passwordChangeRequired = false;
 	}
 
 	public boolean isExpired(Instant now) {
