@@ -40,16 +40,16 @@ class LoginIdFindServiceTest {
 	}
 
 	@Test
-	@DisplayName("이름과 번호가 맞으면 앞 2자만 보이는 아이디를 준다 (번호 하이픈, 이름 앞뒤 공백 무시)")
+	@DisplayName("이름과 번호가 맞으면 가운데를 가린 아이디를 준다 (번호 하이픈, 이름 앞뒤 공백 무시)")
 	void found() {
-		assertThat(service.find(" 홍길동 ", "010-1234-5678", IP).maskedLoginId()).isEqualTo("ho*****");
+		assertThat(service.find(" 홍길동 ", "010-1234-5678", IP).maskedLoginId()).isEqualTo("hon**23");
 	}
 
 	@Test
 	@DisplayName("한글 조합 방식(NFD)이 달라도 같은 이름으로 본다")
 	void nfdName() {
 		String nfd = Normalizer.normalize("홍길동", Normalizer.Form.NFD);
-		assertThat(service.find(nfd, PHONE, IP).maskedLoginId()).isEqualTo("ho*****");
+		assertThat(service.find(nfd, PHONE, IP).maskedLoginId()).isEqualTo("hon**23");
 	}
 
 	@Test
@@ -74,7 +74,7 @@ class LoginIdFindServiceTest {
 		}
 		assertThatThrownBy(() -> service.find("홍길동", PHONE, IP))
 				.isInstanceOf(ApiException.class).extracting("code").isEqualTo("TOO_MANY_REQUESTS");
-		assertThat(service.find("홍길동", PHONE, "198.51.100.9").maskedLoginId()).isEqualTo("ho*****");
+		assertThat(service.find("홍길동", PHONE, "198.51.100.9").maskedLoginId()).isEqualTo("hon**23");
 	}
 
 	@Test
@@ -95,10 +95,15 @@ class LoginIdFindServiceTest {
 	}
 
 	@Test
-	@DisplayName("가리기: 앞 2자 + 나머지 *, 글자 수 유지")
+	@DisplayName("가리기: 가운데 1/3(최소 2자)만 *, 글자 수 유지")
 	void mask() {
-		assertThat(LoginIdFindService.mask("hong")).isEqualTo("ho**");
-		assertThat(LoginIdFindService.mask("reader_2027")).isEqualTo("re*********");
+		assertThat(LoginIdFindService.mask("hong")).isEqualTo("h**g");
+		assertThat(LoginIdFindService.mask("abcde")).isEqualTo("ab**e");
+		assertThat(LoginIdFindService.mask("abcdef")).isEqualTo("ab**ef");
+		assertThat(LoginIdFindService.mask("hong123")).isEqualTo("hon**23");
+		assertThat(LoginIdFindService.mask("hong2027")).isEqualTo("hon***27");
+		assertThat(LoginIdFindService.mask("reader_2027")).isEqualTo("read****027");
+		assertThat(LoginIdFindService.mask("kimdobong_reader2027")).isEqualTo("kimdobo*******er2027");
 		assertThat(LoginIdFindService.mask("ab")).isEqualTo("**");
 	}
 

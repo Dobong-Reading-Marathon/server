@@ -46,12 +46,15 @@ class LoginIdFindIntegrationTest {
 	}
 
 	@Test
-	@DisplayName("로그인 없이 200, 앞 2자만 보이고 아이디 전체와 개인정보는 응답에 없다")
+	@DisplayName("로그인 없이 200, 가운데가 가려지고 아이디 전체와 개인정보는 응답에 없다")
 	void found() throws Exception {
 		HttpResponse<String> res = find("홍길동", phone);
 
 		assertThat(res.statusCode()).isEqualTo(200);
-		assertThat(res.body()).contains("\"maskedLoginId\":\"f0" + "*".repeat(10) + "\"")
+		// 아이디는 f + 전화번호 11자리 = 12자 → 앞 4자 + * 4개 + 뒤 4자
+		String loginId = "f" + phone;
+		String expected = loginId.substring(0, 4) + "****" + loginId.substring(8);
+		assertThat(res.body()).contains("\"maskedLoginId\":\"" + expected + "\"")
 				.doesNotContain("f" + phone).doesNotContain(phone).doesNotContain("홍길동");
 	}
 
