@@ -35,7 +35,7 @@ public class Course {
 	@Column(nullable = false, length = 50)
 	private String name;
 
-	// 가족 코스 여부. 가족 풀코스는 운영하지 않아 항상 false (V9). 응답 형식 유지를 위해 남겨 둠
+	// 가족 코스 여부 (구성원 명단은 F-0203). V9에서 지웠다가 V11에서 복구
 	@Column(name = "is_family", nullable = false)
 	private boolean family;
 
