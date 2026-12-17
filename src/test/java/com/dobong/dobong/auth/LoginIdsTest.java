@@ -58,4 +58,15 @@ class LoginIdsTest {
 		assertThat(LoginIds.normalizeForLookup("010-1234")).isEqualTo("010-1234");
 		assertThat(LoginIds.normalizeForLookup(null)).isEmpty();
 	}
+
+	@Test
+	@DisplayName("관리자용 형식 검사는 금지어(admin 등)를 막지 않고 형식만 본다 (V13)")
+	void formatOnlyForAdmins() {
+		assertThat(LoginIds.normalizeAndValidateFormat(" Admin_Kim ")).isEqualTo("admin_kim");
+		assertThat(LoginIds.normalizeAndValidateFormat("staff")).isEqualTo("staff");
+		assertThatThrownBy(() -> LoginIds.normalizeAndValidateFormat("kim-lib"))
+				.isInstanceOf(ApiException.class).extracting("code").isEqualTo("INVALID_LOGIN_ID");
+		assertThatThrownBy(() -> LoginIds.normalizeAndValidate("admin_kim"))
+				.isInstanceOf(ApiException.class).extracting("code").isEqualTo("INVALID_LOGIN_ID");
+	}
 }

@@ -145,6 +145,61 @@ class AdminAuthServiceTest {
 	}
 
 	@Test
+	@DisplayName("로그인 성공 시 마지막 로그인 시각을 기록하고, 응답에 권한과 임시 비밀번호 상태가 있다 (V13)")
+	void loginRecordsLastLoginAndRole() {
+		AdminLoginResponse res = service.login(LOGIN_ID, PASSWORD, IP);
+
+		verify(adminRepository).updateLastLoginAt(1L, NOW);
+		assertThat(res.admin().role()).isEqualTo(AdminRole.STAFF);
+		assertThat(res.admin().mustChangePassword()).isFalse();
+	}
+
+	@Test
+	@DisplayName("사용 중지된 계정은 맞는 비밀번호여도 없는 아이디와 같은 401, 세션 없음")
+	void disabledAccount() {
+		admin.disable(9L, NOW.minusSeconds(60));
+
+		ApiException disabled = catchApi(() -> service.login(LOGIN_ID, PASSWORD, IP));
+		ApiException unknown = catchApi(() -> service.login("nobody", PASSWORD, IP));
+
+		assertThat(disabled.getCode()).isEqualTo("INVALID_CREDENTIALS");
+		assertThat(disabled.getMessage()).isEqualTo(unknown.getMessage());
+		verify(sessionService, never()).issue(anyLong());
+		verify(adminRepository, never()).recordLoginFailure(anyLong(), any(), anyInt(), any());
+	}
+
+	@Test
+	@DisplayName("임시 비밀번호 상태면 로그인되고 응답에 mustChangePassword true")
+	void temporaryPasswordLogin() {
+		admin.resetPassword(encoder.encode("k7mq4tx9!a"), NOW.plus(Duration.ofDays(3)));
+
+		AdminLoginResponse res = service.login(LOGIN_ID, "k7mq4tx9!a", IP);
+
+		assertThat(res.admin().mustChangePassword()).isTrue();
+	}
+
+	@Test
+	@DisplayName("임시 비밀번호가 만료됐으면 비밀번호가 맞을 때만 401 TEMP_PASSWORD_EXPIRED, 세션 없음")
+	void temporaryPasswordExpired() {
+		admin.resetPassword(encoder.encode("k7mq4tx9!a"), NOW.minusSeconds(1));
+
+		ApiException expired = catchApi(() -> service.login(LOGIN_ID, "k7mq4tx9!a", IP));
+		ApiException wrong = catchApi(() -> service.login(LOGIN_ID, "wrongpass1", IP));
+
+		assertThat(expired.getCode()).isEqualTo("TEMP_PASSWORD_EXPIRED");
+		assertThat(wrong.getCode()).isEqualTo("INVALID_CREDENTIALS");
+		verify(sessionService, never()).issue(anyLong());
+	}
+
+	@Test
+	@DisplayName("환경변수로 만든 첫 관리자처럼 만료 시각이 없으면 만료되지 않는다")
+	void temporaryPasswordWithoutExpiry() {
+		ReflectionTestUtils.setField(admin, "mustChangePassword", true);
+
+		assertThat(service.login(LOGIN_ID, PASSWORD, IP).admin().mustChangePassword()).isTrue();
+	}
+
+	@Test
 	@DisplayName("로그아웃하면 그 세션만 지운다")
 	void logout() {
 		service.logout(new AdminPrincipal(1L, 9L));

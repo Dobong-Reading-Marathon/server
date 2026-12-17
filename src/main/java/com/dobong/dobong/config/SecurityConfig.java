@@ -32,6 +32,8 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
  * 그래서 새 API를 만들면 처음에는 막혀 있고, 아래 규칙에 맞는 주소일 때만 열린다.
  *
  * /api/admin/** : 관리자(ROLE_ADMIN)만. 관리자 토큰은 이 주소에서만 확인됨 (BearerTokenAuthenticationFilter)
+ *   /api/admin/accounts/** (관리자 계정 관리)는 최고 관리자(ROLE_SUPER_ADMIN)만 (V13)
+ *   임시 비밀번호 상태인 관리자(ROLE_ADMIN_PASSWORD_CHANGE)는 내 정보, 내 비밀번호 변경, 로그아웃만
  * 그 밖의 /api/** : 로그인한 참가자(ROLE_USER)만
  *   임시 비밀번호로 로그인한 참가자(ROLE_PASSWORD_CHANGE)는 내 정보, 비밀번호 변경, 로그아웃만 (F-0105)
  * 로그인 없이 열어야 하는 주소(가입, 로그인 등)는 각 기능 PR에서 permitAll 줄을 이 위에 추가한다
@@ -99,6 +101,12 @@ public class SecurityConfig {
 						.requestMatchers(HttpMethod.GET, "/api/privacy-policy").permitAll()
 						// 관리자 로그인 (F-0104). 아래 관리자 규칙보다 먼저 와야 함
 						.requestMatchers(HttpMethod.POST, "/api/admin/auth/login").permitAll()
+						// 임시 비밀번호 상태인 관리자도 쓸 수 있는 주소. 아래 관리자 규칙보다 먼저
+						.requestMatchers(HttpMethod.GET, "/api/admin/me").hasAnyRole("ADMIN", "ADMIN_PASSWORD_CHANGE")
+						.requestMatchers(HttpMethod.PUT, "/api/admin/me/password").hasAnyRole("ADMIN", "ADMIN_PASSWORD_CHANGE")
+						.requestMatchers(HttpMethod.POST, "/api/admin/auth/logout").hasAnyRole("ADMIN", "ADMIN_PASSWORD_CHANGE")
+						// 관리자 계정 관리는 최고 관리자만
+						.requestMatchers("/api/admin/accounts", "/api/admin/accounts/**").hasRole("SUPER_ADMIN")
 						.requestMatchers("/api/admin/**").hasRole("ADMIN")
 						// 임시 비밀번호로 로그인한 상태에서도 쓸 수 있는 주소 (F-0105). 아래 ROLE_USER 규칙보다 먼저
 						.requestMatchers(HttpMethod.GET, "/api/users/me").hasAnyRole("USER", "PASSWORD_CHANGE")
@@ -127,11 +135,12 @@ public class SecurityConfig {
 		return source;
 	}
 
-	// 임시 비밀번호로 로그인한 세션인지 (BearerTokenAuthenticationFilter가 ROLE_PASSWORD_CHANGE만 줌)
+	// 임시 비밀번호로 로그인한 세션인지 (참가자 ROLE_PASSWORD_CHANGE, 관리자 ROLE_ADMIN_PASSWORD_CHANGE)
 	private static boolean isPasswordChangeOnly() {
 		Authentication auth = SecurityContextHolder.getContext().getAuthentication();
 		return auth != null && auth.getAuthorities().stream()
-				.anyMatch(a -> "ROLE_PASSWORD_CHANGE".equals(a.getAuthority()));
+				.anyMatch(a -> "ROLE_PASSWORD_CHANGE".equals(a.getAuthority())
+						|| "ROLE_ADMIN_PASSWORD_CHANGE".equals(a.getAuthority()));
 	}
 
 	/** 401, 403을 GlobalExceptionHandler와 같은 형식으로 보낸다. 문구는 고정값만 쓴다 (사용자 입력을 넣지 않음). */

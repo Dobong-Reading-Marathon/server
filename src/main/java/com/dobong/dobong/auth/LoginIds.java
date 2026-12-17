@@ -34,6 +34,19 @@ public final class LoginIds {
 
 	/** 가입용. 앞뒤 공백 제거, 소문자로 바꾼 뒤 규칙 검사. 맞지 않으면 400 INVALID_LOGIN_ID */
 	public static String normalizeAndValidate(String raw) {
+		String loginId = normalizeAndValidateFormat(raw);
+		if (isReserved(loginId)) {
+			throw invalid("사용할 수 없는 아이디입니다.");
+		}
+		return loginId;
+	}
+
+	/**
+	 * 형식만 검사 (관리자 계정 추가용, V13)
+	 *
+	 * 금지 아이디(admin, staff 등)는 참가자가 관리자를 사칭하지 못하게 막는 것이라 관리자에게는 적용하지 않음
+	 */
+	public static String normalizeAndValidateFormat(String raw) {
 		if (raw == null || raw.isBlank()) {
 			throw invalid("아이디를 입력해 주세요.");
 		}
@@ -47,9 +60,6 @@ public final class LoginIds {
 		char first = loginId.charAt(0);
 		if (first < 'a' || first > 'z') {
 			throw invalid("아이디는 영문으로 시작해야 합니다.");
-		}
-		if (isReserved(loginId)) {
-			throw invalid("사용할 수 없는 아이디입니다.");
 		}
 		return loginId;
 	}

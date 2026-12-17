@@ -19,6 +19,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.test.util.ReflectionTestUtils;
 
 class AdminSessionServiceTest {
 
@@ -26,8 +27,21 @@ class AdminSessionServiceTest {
 
 	private final AtomicReference<Instant> now = new AtomicReference<>(START);
 	private final AdminSessionRepository repository = mock(AdminSessionRepository.class);
-	private final AdminSessionService service = new AdminSessionService(repository,
+	private final AdminRepository adminRepository = mock(AdminRepository.class);
+	private final AdminSessionService service = new AdminSessionService(repository, adminRepository,
 			new AdminProperties(Duration.ofHours(8)), movableClock());
+	private final Admin admin = admin(1L);
+
+	{
+		when(adminRepository.findById(1L)).thenReturn(Optional.of(admin));
+	}
+
+	private static Admin admin(Long id) {
+		Admin a = new Admin();
+		ReflectionTestUtils.setField(a, "id", id);
+		ReflectionTestUtils.setField(a, "name", "관리자");
+		return a;
+	}
 
 	// 테스트에서 시간을 직접 움직이는 시계
 	private Clock movableClock() {
@@ -128,5 +142,46 @@ class AdminSessionServiceTest {
 		IssuedSession issued = service.issue(1L);
 
 		assertThat(issued.toString()).doesNotContain(issued.token());
+	}
+
+	@Test
+	@DisplayName("요청마다 관리자 계정을 조회해 최고 관리자 여부와 임시 비밀번호 상태를 채운다 (V13)")
+	void principalHasRoleAndPasswordState() {
+		String[] token = new String[1];
+		issue(token);
+		assertThat(service.authenticate(token[0])).get()
+				.satisfies(p -> {
+					assertThat(p.superAdmin()).isFalse();
+					assertThat(p.passwordChangeRequired()).isFalse();
+				});
+
+		ReflectionTestUtils.setField(admin, "role", AdminRole.SUPER);
+		ReflectionTestUtils.setField(admin, "mustChangePassword", true);
+		assertThat(service.authenticate(token[0])).get()
+				.satisfies(p -> {
+					assertThat(p.superAdmin()).isTrue();
+					assertThat(p.passwordChangeRequired()).isTrue();
+				});
+	}
+
+	@Test
+	@DisplayName("사용 중지된 관리자나 없는 관리자의 세션은 거부하고 지운다")
+	void disabledAdminRejected() {
+		String[] token = new String[1];
+		AdminSession session = issue(token);
+		admin.disable(2L, START);
+
+		assertThat(service.authenticate(token[0])).isEmpty();
+		verify(repository).delete(session);
+	}
+
+	@Test
+	@DisplayName("모든 기기 로그아웃, 지금 기기만 남기기")
+	void revokeAllAndOthers() {
+		service.revokeAllForAdmin(3L);
+		service.revokeOthers(3L, 7L);
+
+		verify(repository).deleteAllByAdminId(3L);
+		verify(repository).deleteOthers(3L, 7L);
 	}
 }

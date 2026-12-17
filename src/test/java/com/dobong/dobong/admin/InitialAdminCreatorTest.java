@@ -39,6 +39,18 @@ class InitialAdminCreatorTest {
 	}
 
 	@Test
+	@DisplayName("첫 관리자는 최고 관리자이고, 첫 로그인 때 비밀번호를 바꿔야 한다 (V13)")
+	void firstAdminIsSuperAndMustChangePassword() {
+		givenAdminCount(0);
+
+		new InitialAdminCreator(jdbcTemplate, "admin", "password123", "관리자").run(null);
+
+		ArgumentCaptor<String> sql = ArgumentCaptor.forClass(String.class);
+		verify(jdbcTemplate).update(sql.capture(), eq("admin"), any(), eq("관리자"));
+		assertThat(sql.getValue()).contains("'SUPER'").contains("must_change_password").contains("TRUE");
+	}
+
+	@Test
 	@DisplayName("관리자가 이미 있으면 아무것도 하지 않는다")
 	void skipsWhenAdminExists() {
 		givenAdminCount(1);
