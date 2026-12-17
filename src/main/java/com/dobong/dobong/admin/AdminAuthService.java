@@ -19,6 +19,8 @@ import org.springframework.transaction.annotation.Transactional;
  * 참가자 로그인(AuthService)과 같은 규칙: 실패 문구 하나, 없는 아이디도 BCrypt 비교, 5번 틀리면 잠금.
  * 잠금 횟수·시간과 IP 제한 값은 참가자 설정(app.auth)을 그대로 씀. IP 실패 횟수는 참가자와 따로 셈.
  * 로그에는 입력한 아이디, 비밀번호, 토큰을 남기지 않음 (비밀번호를 아이디 칸에 넣는 실수가 흔함).
+ * 사용 중지된 계정은 없는 아이디와 같게 처리 (계정이 있는지 드러나지 않게, V13).
+ * 임시 비밀번호가 만료됐으면 비밀번호가 맞을 때만 401 TEMP_PASSWORD_EXPIRED.
  */
 @Slf4j
 @Service
@@ -56,16 +58,19 @@ public class AdminAuthService {
 		Instant now = clock.instant();
 		Admin admin = adminRepository.findByLoginId(loginId).orElse(null);
 
-		if (admin == null) {
+		if (admin == null || !admin.isActive()) {
 			passwordEncoder.matches(password, dummyHash); // 응답 시간 맞추기
 			loginFailureLimiter.record(clientIp);
-			log.warn("관리자 로그인 실패 (없는 아이디) ip={}", clientIp);
+			if (admin == null) {
+				log.warn("관리자 로그인 실패 (없는 아이디) ip={}", clientIp);
+			} else {
+				log.warn("관리자 로그인 실패 (사용 중지 계정) adminId={} ip={}", admin.getId(), clientIp);
+			}
 			throw invalidCredentials();
 		}
 		if (admin.isLocked(now)) {
 			log.warn("관리자 로그인 잠김 adminId={} ip={}", admin.getId(), clientIp);
-			throw ApiException.tooManyRequests("ACCOUNT_LOCKED", "비밀번호를 여러 번 틀려 로그인이 잠시 막혔습니다. "
-					+ authProperties.lockDuration().toMinutes() + "분 뒤에 다시 시도해 주세요.");
+			throw accountLocked(authProperties);
 		}
 		if (!passwordEncoder.matches(password, admin.getPasswordHash())) {
 			adminRepository.recordLoginFailure(admin.getId(), now, authProperties.maxFailedAttempts(),
@@ -75,11 +80,16 @@ public class AdminAuthService {
 			throw invalidCredentials();
 		}
 
+		if (admin.isTempPasswordExpired(now)) {
+			throw tempPasswordExpired();
+		}
+
 		if (admin.hasLoginFailures()) {
 			adminRepository.resetLoginFailures(admin.getId());
 		}
+		adminRepository.updateLastLoginAt(admin.getId(), now);
 		IssuedSession session = sessionService.issue(admin.getId());
-		log.info("관리자 로그인 adminId={}", admin.getId());
+		log.info("관리자 로그인 adminId={} temporary={}", admin.getId(), admin.isMustChangePassword());
 		return new AdminLoginResponse(session.token(), session.expiresAt(), AdminMeResponse.from(admin));
 	}
 
@@ -94,6 +104,16 @@ public class AdminAuthService {
 		return adminRepository.findById(principal.adminId())
 				.map(AdminMeResponse::from)
 				.orElseThrow(() -> ApiException.unauthorized("UNAUTHORIZED", "로그인이 필요합니다."));
+	}
+
+	// 비밀번호를 여러 번 틀려 잠긴 관리자 계정 (로그인, 내 비밀번호 변경에서 같은 문구)
+	static ApiException accountLocked(AuthProperties properties) {
+		return ApiException.tooManyRequests("ACCOUNT_LOCKED", "비밀번호를 여러 번 틀려 로그인이 잠시 막혔습니다. "
+				+ properties.lockDuration().toMinutes() + "분 뒤에 다시 시도해 주세요.");
+	}
+
+	static ApiException tempPasswordExpired() {
+		return ApiException.unauthorized("TEMP_PASSWORD_EXPIRED", "임시 비밀번호가 만료되었습니다. 최고 관리자에게 다시 요청해 주세요.");
 	}
 
 	private static ApiException invalidCredentials() {

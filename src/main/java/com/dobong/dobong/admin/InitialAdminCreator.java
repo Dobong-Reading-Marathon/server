@@ -18,6 +18,9 @@ import org.springframework.util.StringUtils;
  * - ADMIN_NAME: 선택. 기본값은 "관리자"
  * 만든 계정으로 POST /api/admin/auth/login 에서 로그인 (F-0104)
  *
+ * 최고 관리자(SUPER)로 만들고, 첫 로그인 때 비밀번호를 반드시 바꾸게 한다 (V13).
+ * 바꾸고 나면 서버 설정에 남은 비밀번호로는 로그인할 수 없다. 만료 시각은 두지 않는다 (서버 준비 기간이 길 수 있어서).
+ *
  * 관리자가 이미 있으면 아무것도 하지 않는다. 환경변수를 바꿔도 기존 계정의 비밀번호는 바뀌지 않는다.
  * 비밀번호는 접두사 없는 BCrypt 해시로 저장하므로, 로그인 검증에도 BCryptPasswordEncoder를 써야 한다.
  */
@@ -61,7 +64,8 @@ public class InitialAdminCreator implements ApplicationRunner {
 
 		// 서버가 여러 대 동시에 시작해도 같은 계정이 두 번 들어가지 않게 ON CONFLICT로 막는다
 		jdbcTemplate.update(
-				"INSERT INTO admins (login_id, password_hash, name) VALUES (?, ?, ?) ON CONFLICT (login_id) DO NOTHING",
+				"INSERT INTO admins (login_id, password_hash, name, role, must_change_password) "
+						+ "VALUES (?, ?, ?, 'SUPER', TRUE) ON CONFLICT (login_id) DO NOTHING",
 				loginId, passwordEncoder.encode(password), name);
 		log.info("첫 관리자 계정을 만들었습니다. 아이디: {}", loginId);
 	}
