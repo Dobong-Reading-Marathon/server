@@ -85,17 +85,22 @@ public class AuthService {
 			throw alreadyRegistered();
 		}
 
-		// 화면에 보여 준 처리방침이 현재 버전인지 확인 (예전 문안에 동의한 것으로 기록되지 않게)
-		int policyVersion = privacyPolicyService.currentVersion();
-		if (request.privacyPolicyVersion() != policyVersion) {
+		// 화면에 보여 준 동의문이 현재 버전인지 확인 (예전 문안에 동의한 것으로 기록되지 않게)
+		int consentFormVersion = privacyPolicyService.currentConsentFormVersion();
+		if (request.consentFormVersion() != consentFormVersion) {
 			throw ApiException.conflict("PRIVACY_POLICY_OUTDATED",
-					"개인정보 처리방침이 바뀌었습니다. 다시 확인하고 동의해 주세요.");
+					"개인정보 수집·이용 동의문이 바뀌었습니다. 다시 확인하고 동의해 주세요.");
 		}
 
+		// 대출자번호는 선택항목이라 따로 동의한 경우에만 받음 (개인정보 보호법 제22조 제3항)
 		String loanMemberNo = StringUtils.hasText(request.loanMemberNo()) ? request.loanMemberNo().strip() : null;
+		if (loanMemberNo != null && !Boolean.TRUE.equals(request.optionalAgreed())) {
+			throw ApiException.badRequest("OPTIONAL_CONSENT_REQUIRED",
+					"대출자번호를 입력하려면 선택항목 수집·이용에 동의해 주세요.");
+		}
 		boolean reminderAgreed = Boolean.TRUE.equals(request.reminderAgreed());
 		User user = User.create(loginId, request.name().strip(), phone, passwordEncoder.encode(request.password()),
-				loanMemberNo, reminderAgreed, policyVersion, clock.instant());
+				loanMemberNo, reminderAgreed, consentFormVersion, clock.instant());
 		try {
 			userRepository.saveAndFlush(user);
 		} catch (DataIntegrityViolationException e) {

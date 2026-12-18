@@ -1,5 +1,6 @@
 package com.dobong.dobong.auth.dto;
 
+import com.fasterxml.jackson.annotation.JsonAlias;
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -43,14 +44,20 @@ public record SignupRequest(
 		// 독서 독려 알림 수신 동의 (선택). 보내지 않으면 동의 안 함으로 본다
 		Boolean reminderAgreed,
 
-		// 화면에 보여 준 처리방침 버전 (GET /api/privacy-policy 의 version). 현재 버전과 다르면 409 (F-0103)
-		@NotNull(message = "개인정보 처리방침 버전이 필요합니다.")
-		@Positive(message = "개인정보 처리방침 버전이 올바르지 않습니다.")
-		Integer privacyPolicyVersion) {
+		// 화면에 보여 준 수집·이용 동의문 버전 (GET /api/consent-form 의 version). 현재 버전과 다르면 409
+		// 예전 이름 privacyPolicyVersion도 받음 (프론트가 바꿀 때까지)
+		@JsonAlias("privacyPolicyVersion")
+		@NotNull(message = "개인정보 수집·이용 동의문 버전이 필요합니다.")
+		@Positive(message = "개인정보 수집·이용 동의문 버전이 올바르지 않습니다.")
+		Integer consentFormVersion,
+
+		// 선택항목(대출자번호) 수집·이용 동의. 대출자번호를 넣으면 true여야 함 (V14)
+		Boolean optionalAgreed) {
 
 	@Override
 	public String toString() {
 		return "SignupRequest[loginId=***, name=***, phone=***, password=***, loanMemberNo=***, privacyAgreed=" + privacyAgreed
-				+ ", reminderAgreed=" + reminderAgreed + ", privacyPolicyVersion=" + privacyPolicyVersion + "]";
+				+ ", reminderAgreed=" + reminderAgreed + ", consentFormVersion=" + consentFormVersion
+				+ ", optionalAgreed=" + optionalAgreed + "]";
 	}
 }

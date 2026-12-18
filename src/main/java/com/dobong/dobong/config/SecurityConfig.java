@@ -98,7 +98,8 @@ public class SecurityConfig {
 						.requestMatchers(HttpMethod.POST, "/api/auth/login-id/find").permitAll()
 						.requestMatchers(HttpMethod.GET, "/api/rounds/current").permitAll()
 						// 개인정보 처리방침 전문 (F-0103). 가입 전에 봐야 함
-						.requestMatchers(HttpMethod.GET, "/api/privacy-policy").permitAll()
+						.requestMatchers(HttpMethod.GET, "/api/privacy-policy", "/api/privacy-policy/versions",
+								"/api/privacy-policy/versions/*", "/api/consent-form").permitAll()
 						// 관리자 로그인 (F-0104). 아래 관리자 규칙보다 먼저 와야 함
 						.requestMatchers(HttpMethod.POST, "/api/admin/auth/login").permitAll()
 						// 임시 비밀번호 상태인 관리자도 쓸 수 있는 주소. 아래 관리자 규칙보다 먼저
