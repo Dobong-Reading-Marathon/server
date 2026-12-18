@@ -11,15 +11,15 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 /**
- * 처리방침의 절 하나 (privacy_policy_sections 테이블, V8)
+ * 동의문의 절 하나 (consent_form_sections 테이블)
  *
- * body는 일반 텍스트 (HTML 아님). 줄바꿈만 있음.
+ * body는 일반 텍스트 (HTML 아님). 줄바꿈만 있음
  */
 @Entity
-@Table(name = "privacy_policy_sections")
+@Table(name = "consent_form_sections")
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
-public class PrivacyPolicySection {
+public class ConsentFormSection {
 
 	@Id
 	@GeneratedValue(strategy = GenerationType.IDENTITY)

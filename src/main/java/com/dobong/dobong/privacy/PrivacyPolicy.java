@@ -11,9 +11,11 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 /**
- * 개인정보 처리방침 버전 (privacy_policies 테이블, V8)
+ * 개인정보 처리방침 전문 버전 (privacy_policies 테이블, V14)
  *
- * Flyway로만 추가함. 이 엔티티로 INSERT·UPDATE하지 않음.
+ * - 도서관이 공개하는 문서. 동의 대상이 아님
+ * - content는 블록 배열 JSON (DB가 배열인지 검사). 서버는 해석하지 않고 그대로 내려줌
+ * - Flyway로만 추가. 이 엔티티로 INSERT·UPDATE하지 않음
  */
 @Entity
 @Table(name = "privacy_policies")
@@ -24,9 +26,12 @@ public class PrivacyPolicy {
 	@Id
 	private Integer version;
 
-	// 시행일. 이 날짜(한국 날짜)부터 현재 버전이 됨
+	// 시행일 (문서에 적힌 날짜)
 	@Column(name = "effective_from", nullable = false)
 	private LocalDate effectiveFrom;
+
+	@Column(nullable = false, columnDefinition = "TEXT")
+	private String content;
 
 	@Column(name = "created_at", nullable = false, insertable = false, updatable = false)
 	private Instant createdAt;

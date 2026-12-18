@@ -299,16 +299,18 @@ public class DemoDataLoader implements ApplicationRunner {
 			// 비밀번호를 바꿨거나 잠겼어도 다시 로그인할 수 있게 되돌린다. V10에서 user+번호로 채워진 아이디도 바꾼다
 			jdbcTemplate.update("""
 					UPDATE users SET login_id = ?, name = ?, loan_member_no = ?, password_hash = ?, failed_login_count = 0,
-					       locked_until = NULL, updated_at = now()
+					       locked_until = NULL, updated_at = now(),
+					       optional_agreed_at = CASE WHEN loan_member_no IS NULL THEN NULL ELSE coalesce(optional_agreed_at, now()) END
 					WHERE id = ?""", loginId, name, loanMemberNo, hash, existing.get(0));
 			return existing.get(0);
 		}
-		Integer policyVersion = jdbcTemplate.queryForObject("SELECT max(version) FROM privacy_policies", Integer.class);
+		// 동의 버전은 수집·이용 동의문 버전 (V14부터 consent_forms). 대출자번호가 있으면 선택항목도 동의
+		Integer consentFormVersion = jdbcTemplate.queryForObject("SELECT max(version) FROM consent_forms", Integer.class);
 		return jdbcTemplate.queryForObject("""
 				INSERT INTO users (login_id, name, phone, password_hash, loan_member_no, privacy_agreed_at,
-				                   privacy_agreed_version)
-				VALUES (?, ?, ?, ?, ?, now(), ?) RETURNING id""",
-				Long.class, loginId, name, phone, hash, loanMemberNo, policyVersion);
+				                   privacy_agreed_version, optional_agreed_at)
+				VALUES (?, ?, ?, ?, ?, now(), ?, CASE WHEN CAST(? AS varchar) IS NULL THEN NULL ELSE now() END) RETURNING id""",
+				Long.class, loginId, name, phone, hash, loanMemberNo, consentFormVersion, loanMemberNo);
 	}
 
 	/** 시연 참가자 한 명의 모든 회차 기록을 지운다 */
