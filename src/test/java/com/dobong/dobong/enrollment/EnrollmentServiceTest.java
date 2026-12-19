@@ -34,9 +34,10 @@ class EnrollmentServiceTest {
 
 	private final EnrollmentRepository enrollmentRepository = mock(EnrollmentRepository.class);
 	private final CourseRepository courseRepository = mock(CourseRepository.class);
+	private final EnrollmentCourseChangeRepository courseChangeRepository = mock(EnrollmentCourseChangeRepository.class);
 	private final RoundService roundService = mock(RoundService.class);
-	private final EnrollmentService service = new EnrollmentService(enrollmentRepository, courseRepository,
-			roundService, Clock.fixed(NOW, ZoneId.of("Asia/Seoul")));
+	private final EnrollmentService service = new EnrollmentService(enrollmentRepository, courseChangeRepository,
+			courseRepository, roundService, Clock.fixed(NOW, ZoneId.of("Asia/Seoul")));
 
 	private Round round;
 	private Course course;
@@ -127,5 +128,86 @@ class EnrollmentServiceTest {
 
 		assertThatThrownBy(() -> service.current(USER_ID))
 				.isInstanceOf(ApiException.class).hasFieldOrPropertyWithValue("code", "ROUND_NOT_FOUND");
+	}
+
+	// ------------------------------------------------------------ [F-0202] 코스 변경
+
+	private Enrollment myEnrollment() {
+		Enrollment e = Enrollment.create(USER_ID, course, NOW);
+		ReflectionTestUtils.setField(e, "id", 500L);
+		when(enrollmentRepository.findMineForUpdate(500L, USER_ID)).thenReturn(Optional.of(e));
+		return e;
+	}
+
+	private Course otherCourse(Round r, long id) {
+		Course c = Course.create(r, "하프코스", false, 17500, 50, 10, 3);
+		ReflectionTestUtils.setField(c, "id", id);
+		when(courseRepository.findById(id)).thenReturn(Optional.of(c));
+		return c;
+	}
+
+	@Test
+	@DisplayName("코스 변경: 같은 회차 코스로 바뀌고 이력이 남는다 (기록은 참가에 붙어 있어 그대로)")
+	void changeCourse() {
+		Enrollment e = myEnrollment();
+		otherCourse(round, 101L);
+
+		EnrollmentResponse res = service.changeCourse(USER_ID, 500L, 101L);
+
+		assertThat(e.getCourse().getId()).isEqualTo(101L);
+		assertThat(res.course().name()).isEqualTo("하프코스");
+		assertThat(res.id()).isEqualTo(500L);
+		ArgumentCaptor<EnrollmentCourseChange> history = ArgumentCaptor.forClass(EnrollmentCourseChange.class);
+		verify(courseChangeRepository).save(history.capture());
+		assertThat(history.getValue().getFromCourseId()).isEqualTo(100L);
+		assertThat(history.getValue().getToCourseId()).isEqualTo(101L);
+		assertThat(history.getValue().getChangedAt()).isEqualTo(NOW);
+	}
+
+	@Test
+	@DisplayName("코스 변경: 지금과 같은 코스면 그대로 200, 이력 없음")
+	void changeToSameCourse() {
+		myEnrollment();
+
+		assertThat(service.changeCourse(USER_ID, 500L, 100L).course().name()).isEqualTo("걷기코스");
+		verify(courseChangeRepository, never()).save(any());
+	}
+
+	@Test
+	@DisplayName("코스 변경: 남의 참가·없는 참가 404, 없는 코스 404, 다른 회차 코스 400")
+	void changeCourseNotFoundOrOtherRound() {
+		when(enrollmentRepository.findMineForUpdate(999L, USER_ID)).thenReturn(Optional.empty());
+		assertThatThrownBy(() -> service.changeCourse(USER_ID, 999L, 100L))
+				.isInstanceOf(ApiException.class).hasFieldOrPropertyWithValue("code", "ENROLLMENT_NOT_FOUND");
+
+		myEnrollment();
+		when(courseRepository.findById(998L)).thenReturn(Optional.empty());
+		assertThatThrownBy(() -> service.changeCourse(USER_ID, 500L, 998L))
+				.isInstanceOf(ApiException.class).hasFieldOrPropertyWithValue("code", "COURSE_NOT_FOUND");
+
+		Round other = Round.create(2026, 99, LocalDate.of(2026, 1, 1), LocalDate.of(2027, 12, 31),
+				LocalDate.of(2026, 1, 1), LocalDate.of(2027, 12, 31));
+		ReflectionTestUtils.setField(other, "id", 11L);
+		otherCourse(other, 200L);
+		assertThatThrownBy(() -> service.changeCourse(USER_ID, 500L, 200L))
+				.isInstanceOf(ApiException.class).hasFieldOrPropertyWithValue("code", "COURSE_NOT_IN_ROUND");
+		verify(courseChangeRepository, never()).save(any());
+	}
+
+	@Test
+	@DisplayName("코스 변경: 완주 확정이면 409, 신청 기간이 끝났으면 400")
+	void changeCourseCompletedOrClosed() {
+		Enrollment e = myEnrollment();
+		otherCourse(round, 101L);
+		ReflectionTestUtils.setField(e, "status", EnrollmentStatus.COMPLETED);
+		assertThatThrownBy(() -> service.changeCourse(USER_ID, 500L, 101L))
+				.isInstanceOf(ApiException.class).hasFieldOrPropertyWithValue("code", "ENROLLMENT_COMPLETED");
+
+		ReflectionTestUtils.setField(e, "status", EnrollmentStatus.ACTIVE);
+		ReflectionTestUtils.setField(round, "applyEnd", LocalDate.of(2027, 2, 28));
+		assertThatThrownBy(() -> service.changeCourse(USER_ID, 500L, 101L))
+				.isInstanceOf(ApiException.class).hasFieldOrPropertyWithValue("code", "APPLY_CLOSED");
+		assertThat(e.getCourse().getId()).isEqualTo(100L);
+		verify(courseChangeRepository, never()).save(any());
 	}
 }
