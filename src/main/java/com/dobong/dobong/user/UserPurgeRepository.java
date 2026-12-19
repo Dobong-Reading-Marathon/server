@@ -8,7 +8,7 @@ import org.springframework.stereotype.Repository;
 /**
  * 탈퇴 회원의 데이터 파기 (이슈 10)
  *
- * - 참조 순서대로 지움: 독서기록 → 등록 도서 → 참가 신청 → 로그인 세션 → 회원
+ * - 참조 순서대로 지움: 독서기록 → 등록 도서 → 코스 변경 이력 → 참가 신청 → 로그인 세션 → 회원
  * - 지우기 전에 회원·참가·등록 도서 행을 잠가, 지우는 동안 새 기록이 붙지 않게 함
  * - 호출하는 쪽의 트랜잭션 안에서 실행
  * - 회원과 연결된 테이블이 새로 생기면 여기에 꼭 추가 (가족 풀코스 등)
@@ -31,6 +31,9 @@ public class UserPurgeRepository {
 				    WHERE e.user_id = ?)""", userId);
 		jdbc.update("""
 				DELETE FROM enrollment_books WHERE enrollment_id IN (SELECT id FROM enrollments WHERE user_id = ?)""",
+				userId);
+		jdbc.update("""
+				DELETE FROM enrollment_course_changes WHERE enrollment_id IN (SELECT id FROM enrollments WHERE user_id = ?)""",
 				userId);
 		int enrollments = jdbc.update("DELETE FROM enrollments WHERE user_id = ?", userId);
 		jdbc.update("DELETE FROM auth_sessions WHERE user_id = ?", userId);

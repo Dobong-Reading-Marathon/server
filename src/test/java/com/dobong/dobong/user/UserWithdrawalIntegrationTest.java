@@ -22,7 +22,7 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 
 /**
  * 회원 탈퇴를 HTTP로 확인. 로컬 DB 필요.
- * 가입 → 참가·도서·기록을 SQL로 붙임 → 탈퇴 → 모두 지워졌는지, 파기 기록, 다시 가입되는지 확인
+ * 가입 → 참가·도서·기록·코스 변경 이력을 SQL로 붙임 → 탈퇴 → 모두 지워졌는지, 파기 기록, 다시 가입되는지 확인
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class UserWithdrawalIntegrationTest {
@@ -58,6 +58,8 @@ class UserWithdrawalIntegrationTest {
 					+ "JOIN enrollments e ON e.id = eb.enrollment_id WHERE e.user_id = ?)", userId);
 			jdbc.update("DELETE FROM enrollment_books WHERE enrollment_id IN (SELECT id FROM enrollments WHERE user_id = ?)",
 					userId);
+			jdbc.update("DELETE FROM enrollment_course_changes WHERE enrollment_id IN "
+					+ "(SELECT id FROM enrollments WHERE user_id = ?)", userId);
 			jdbc.update("DELETE FROM enrollments WHERE user_id = ?", userId);
 			jdbc.update("DELETE FROM users WHERE id = ?", userId);
 		}
@@ -146,6 +148,11 @@ class UserWithdrawalIntegrationTest {
 				Long.class, enrollmentId, bookId);
 		jdbc.update("INSERT INTO reading_logs (enrollment_book_id, start_page, end_page, read_date, review) "
 				+ "VALUES (?, 1, 10, CURRENT_DATE, '서평')", enrollmentBookId);
+		// 코스 변경 이력 (F-0202). 같은 회차에 다른 코스가 있을 때만
+		jdbc.update("""
+				INSERT INTO enrollment_course_changes (enrollment_id, from_course_id, to_course_id)
+				SELECT ?, ?, c.id FROM courses c WHERE c.round_id = ? AND c.id <> ? ORDER BY c.id LIMIT 1""",
+				enrollmentId, course.get("id"), course.get("round_id"), course.get("id"));
 	}
 
 	private String body(String name) {

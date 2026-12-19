@@ -68,6 +68,15 @@ public class Enrollment {
 		return e;
 	}
 
+	public boolean isCompleted() {
+		return status == EnrollmentStatus.COMPLETED;
+	}
+
+	// 코스 변경 (F-0202). 회차·기록은 그대로. 검사는 서비스에서
+	public void changeCourse(Course newCourse) {
+		this.course = newCourse;
+	}
+
 	@PreUpdate
 	void onUpdate() {
 		updatedAt = Instant.now();
