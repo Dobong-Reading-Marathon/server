@@ -1,0 +1,71 @@
+package com.dobong.dobong.notification;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+import java.time.Instant;
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+
+/**
+ * 심사 결과 알림 한 건 (notifications, V18, F-0407)
+ * 사서가 독서기록을 승인하거나 보완요청하면 그 기록의 참가자에게 하나 만들어진다.
+ */
+@Entity
+@Table(name = "notifications")
+@Getter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
+public class Notification {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    // 알림을 받는 참가자
+    @Column(name = "user_id", nullable = false, updatable = false)
+    private Long userId;
+
+    // 심사 결과가 나온 독서기록. 알림을 누르면 이 기록 상세로 이동
+    @Column(name = "reading_log_id", nullable = false, updatable = false)
+    private Long readingLogId;
+
+    // 승인(APPROVED) / 보완요청(REVISION_REQUESTED). DB에는 글자로 저장
+    @Enumerated(EnumType.STRING)
+    @Column(name = "type", nullable = false, updatable = false)
+    private NotificationType type;
+
+    // 화면에 보여 줄 문장
+    @Column(name = "message", nullable = false, updatable = false)
+    private String message;
+
+    // 읽음 여부. 처음엔 false, 참가자가 누르면 true (getter는 isRead())
+    @Column(name = "is_read", nullable = false)
+    private boolean read;
+
+    // 알림이 만들어진 시각 (목록 최신순 정렬 기준)
+    @Column(name = "created_at", nullable = false, updatable = false)
+    private Instant createdAt;
+
+    // 알림 만들 때 쓰는 메서드. id는 DB가 정한다
+    public static Notification of(Long userId, Long readingLogId, NotificationType type, String message) {
+        Notification notification = new Notification();
+        notification.userId = userId;
+        notification.readingLogId = readingLogId;
+        notification.type = type;
+        notification.message = message;
+        notification.read = false;
+        notification.createdAt = Instant.now();
+        return notification;
+    }
+
+    // 읽음 처리. 이미 읽은 알림이면 그대로 true
+    public void markAsRead() {
+        this.read = true;
+    }
+}

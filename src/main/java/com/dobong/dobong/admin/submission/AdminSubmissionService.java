@@ -3,6 +3,8 @@ package com.dobong.dobong.admin.submission;
 import com.dobong.dobong.admin.submission.AdminSubmissionDtos.Detail;
 import com.dobong.dobong.admin.submission.AdminSubmissionDtos.InboxResponse;
 import com.dobong.dobong.admin.submission.AdminSubmissionDtos.Item;
+import com.dobong.dobong.notification.NotificationService;
+import com.dobong.dobong.notification.NotificationType;
 import com.dobong.dobong.config.TimeConfig;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -22,6 +24,7 @@ public class AdminSubmissionService {
             Set.of("SUBMITTED", "APPROVED", "REVISION_REQUESTED");
 
     private final AdminSubmissionRepository repository;
+    private final NotificationService notificationService;
 
     // [02 추가] 처리 결과
     public enum Result { OK, NOT_FOUND, INVALID_STATE }
@@ -63,13 +66,24 @@ public class AdminSubmissionService {
     // [02 추가] 승인
     @Transactional
     public Result approve(Long id, Long adminId) {
-        return toResult(id, repository.approve(id, adminId));
+        Result result = toResult(id, repository.approve(id, adminId));
+        // 승인에 성공했을 때만 참가자에게 알림 (F-0407)
+        if (result == Result.OK) {
+            notifyParticipant(id, NotificationType.APPROVED, "서평 심사가 승인되었어요.");
+        }
+        return result;
     }
 
     // [02 추가] 보완요청(반려)
     @Transactional
     public Result requestRevision(Long id, Long adminId, String comment) {
-        return toResult(id, repository.requestRevision(id, adminId, comment.trim()));
+        Result result = toResult(id, repository.requestRevision(id, adminId, comment.trim()));
+        // 보완요청에 성공했을 때만 참가자에게 알림 (F-0407)
+        if (result == Result.OK) {
+            notifyParticipant(id, NotificationType.REVISION_REQUESTED,
+                    "서평 보완 요청이 있어요. 사서 코멘트를 확인해 주세요.");
+        }
+        return result;
     }
 
     // [02 추가] 승인 취소 (심사 대기로 되돌림)
@@ -84,6 +98,12 @@ public class AdminSubmissionService {
             return Result.OK;
         }
         return repository.findStatus(id).isPresent() ? Result.INVALID_STATE : Result.NOT_FOUND;
+    }
+
+    // 기록 주인을 찾아 알림 저장 (F-0407)
+    private void notifyParticipant(Long readingLogId, NotificationType type, String message) {
+        repository.findUserIdByReadingLogId(readingLogId)
+                .ifPresent(userId -> notificationService.create(userId, readingLogId, type, message));
     }
 
     /** 검색어를 %검색어% 형태로 바꾼다. %, _ 는 글자 그대로 검색되게 처리 */
