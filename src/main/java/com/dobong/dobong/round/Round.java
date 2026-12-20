@@ -14,7 +14,7 @@ import lombok.NoArgsConstructor;
 /**
  * 회차 (rounds 테이블)
  *
- * 지금은 V6 마이그레이션으로만 만들어짐. 관리자 생성·수정은 F-0806에서 추가.
+ * V6 마이그레이션(2027 회차)과 관리자 새 회차 만들기(F-0806)로 만들어짐. 수정 기능은 없음
  */
 @Entity
 @Table(name = "rounds")

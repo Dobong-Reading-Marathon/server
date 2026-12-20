@@ -7,13 +7,15 @@ import org.springframework.data.repository.Repository;
 import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDate;
-import java.time.OffsetDateTime;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
 public interface AdminSubmissionRepository extends Repository<ReadingLog, Long> {
 
     // 쿼리 결과 한 줄을 담는 그릇
+    // - timestamptz는 native 쿼리에서 Instant로 옴. OffsetDateTime으로 받으면 값이 있을 때 500
+    // - 화면용 한국 시간 변환은 서비스에서
     interface Row {
         Long getId();
         String getParticipantName();
@@ -22,7 +24,7 @@ public interface AdminSubmissionRepository extends Repository<ReadingLog, Long> 
         Integer getEndPage();
         LocalDate getReadDate();
         String getStatus();
-        OffsetDateTime getSubmittedAt();
+        Instant getSubmittedAt();
         String getReview();
         Integer getReviewLength();
     }
@@ -42,8 +44,19 @@ public interface AdminSubmissionRepository extends Repository<ReadingLog, Long> 
         String getReview();
         Integer getReviewLength();
         String getLibrarianComment();
-        OffsetDateTime getSubmittedAt();
-        OffsetDateTime getReviewedAt();
+        Instant getSubmittedAt();
+        Instant getReviewedAt();
+    }
+
+    // 회차 조건 (F-0806). roundId가 null이면 전체 회차
+    // - null Long을 그대로 넘기면 Hibernate가 타입을 몰라 bytea로 보내고, PostgreSQL이 bigint로 바꾸지 못해 500
+    // - 그래서 "전체 여부"(boolean)와 항상 값이 있는 회차 id(long)로 나눠 넘김
+    default List<Row> search(String status, String keywordPattern, Long roundId) {
+        return searchRows(status, keywordPattern, roundId == null, roundId == null ? 0L : roundId);
+    }
+
+    default long countPending(Long roundId) {
+        return countPendingRows(roundId == null, roundId == null ? 0L : roundId);
     }
 
     // 상태/검색어는 "값이 있으면 적용, 없으면 무시"
@@ -68,10 +81,13 @@ public interface AdminSubmissionRepository extends Repository<ReadingLog, Long> 
               AND (CAST(:keyword AS varchar) IS NULL
                    OR u.name LIKE CAST(:keyword AS varchar)
                    OR b.title LIKE CAST(:keyword AS varchar))
+              AND (:allRounds OR e.round_id = :roundId)
             ORDER BY rl.submitted_at DESC NULLS LAST, rl.id DESC
             """, nativeQuery = true)
-    List<Row> search(@Param("status") String status,
-                     @Param("keyword") String keywordPattern);
+    List<Row> searchRows(@Param("status") String status,
+                         @Param("keyword") String keywordPattern,
+                         @Param("allRounds") boolean allRounds,
+                         @Param("roundId") long roundId);
 
     // 기록 한 건 상세. 접수함과 같은 기준으로 작성중, 저장 기록은 돌려주지 않는다
     @Query(value = """
@@ -100,10 +116,16 @@ public interface AdminSubmissionRepository extends Repository<ReadingLog, Long> 
             """, nativeQuery = true)
     Optional<DetailRow> findDetail(@Param("id") Long id);
 
-    // 심사 대기 건수
-    @Query(value = "SELECT COUNT(*) FROM reading_logs WHERE status = 'SUBMITTED'",
-            nativeQuery = true)
-    long countPending();
+    // 심사 대기 건수. allRounds가 false면 그 회차만 (F-0806)
+    @Query(value = """
+            SELECT COUNT(*)
+            FROM reading_logs rl
+            JOIN enrollment_books eb ON eb.id = rl.enrollment_book_id
+            JOIN enrollments e       ON e.id = eb.enrollment_id
+            WHERE rl.status = 'SUBMITTED'
+              AND (:allRounds OR e.round_id = :roundId)
+            """, nativeQuery = true)
+    long countPendingRows(@Param("allRounds") boolean allRounds, @Param("roundId") long roundId);
 
     // [02 추가] 승인: 심사 대기(SUBMITTED)인 건만 가능
     @Modifying
