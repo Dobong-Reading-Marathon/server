@@ -22,14 +22,16 @@ public class AdminSubmissionController {
     private final AdminSubmissionService service;
 
     // 접수함 목록 (관리자만, SecurityConfig의 /api/admin/** 규칙)
+    // roundId: 관리자가 고른 회차 (F-0806). 없으면 전체 회차
     @GetMapping("/api/admin/submissions")
     public ResponseEntity<?> inbox(@RequestParam(required = false) String status,
-                                   @RequestParam(required = false) String keyword) {
+                                   @RequestParam(required = false) String keyword,
+                                   @RequestParam(required = false) Long roundId) {
         if (!service.isValidStatus(status)) {
             // 팀 공통 오류 형식과 같은 JSON
             return error(HttpStatus.BAD_REQUEST, "INVALID_STATUS", "잘못된 상태 값입니다.");
         }
-        return ResponseEntity.ok(service.inbox(status, keyword));
+        return ResponseEntity.ok(service.inbox(status, keyword, roundId));
     }
 
     // 기록 한 건 상세 (글귀, 서평 본문, 글자 수, 사서 코멘트)

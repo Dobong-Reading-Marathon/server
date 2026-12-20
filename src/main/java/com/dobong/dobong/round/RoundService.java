@@ -44,6 +44,14 @@ public class RoundService {
 		return toResponse(round, today);
 	}
 
+	// 회차 1개와 코스 기준 (F-0806 관리자 회차 선택·새 회차 미리 채우기)
+	@Transactional(readOnly = true)
+	public RoundResponse detail(Long roundId) {
+		Round round = roundRepository.findById(roundId)
+				.orElseThrow(() -> ApiException.notFound("ROUND_NOT_FOUND", "회차를 찾을 수 없습니다."));
+		return toResponse(round, LocalDate.now(clock));
+	}
+
 	// 현재 회차 (위 규칙 적용). 참가 신청(F-0205) 등 다른 기능에서도 같은 회차를 쓰기 위해 공개
 	@Transactional(readOnly = true)
 	public Optional<Round> findCurrentRound() {

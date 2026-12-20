@@ -5,10 +5,13 @@ import com.dobong.dobong.admin.submission.AdminSubmissionDtos.InboxResponse;
 import com.dobong.dobong.admin.submission.AdminSubmissionDtos.Item;
 import com.dobong.dobong.notification.NotificationService;
 import com.dobong.dobong.notification.NotificationType;
+import com.dobong.dobong.config.TimeConfig;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
+import java.time.OffsetDateTime;
 import java.util.Optional;
 import java.util.Set;
 
@@ -31,17 +34,18 @@ public class AdminSubmissionService {
         return status == null || status.isBlank() || STATUSES.contains(status);
     }
 
-    public InboxResponse inbox(String status, String keyword) {
+    // roundId가 있으면 그 회차 참가의 기록만, 심사 대기 건수도 그 회차만 (F-0806)
+    public InboxResponse inbox(String status, String keyword, Long roundId) {
         String s = (status == null || status.isBlank()) ? null : status;
         String pattern = toPattern(keyword);
 
-        var items = repository.search(s, pattern).stream()
+        var items = repository.search(s, pattern, roundId).stream()
                 .map(r -> new Item(r.getId(), r.getParticipantName(), r.getBookTitle(),
                         r.getStartPage(), r.getEndPage(), r.getReadDate(),
-                        r.getStatus(), r.getSubmittedAt(), r.getReview(), r.getReviewLength()))
+                        r.getStatus(), toKst(r.getSubmittedAt()), r.getReview(), r.getReviewLength()))
                 .toList();
 
-        return new InboxResponse(repository.countPending(), items);
+        return new InboxResponse(repository.countPending(roundId), items);
     }
 
     // 기록 한 건 상세. 없거나 접수함에 없는 상태(작성중, 저장)면 빈 값
@@ -50,8 +54,13 @@ public class AdminSubmissionService {
                 .map(r -> new Detail(r.getId(), r.getEnrollmentId(), r.getParticipantName(),
                         r.getBookTitle(), r.getAuthor(), r.getStartPage(), r.getEndPage(),
                         r.getReadDate(), r.getStatus(), r.getQuote(), r.getReview(),
-                        r.getReviewLength(), r.getLibrarianComment(), r.getSubmittedAt(),
-                        r.getReviewedAt()));
+                        r.getReviewLength(), r.getLibrarianComment(), toKst(r.getSubmittedAt()),
+                        toKst(r.getReviewedAt())));
+    }
+
+    // DB 시각(Instant)을 한국 시간(+09:00)으로. 비어 있으면 null
+    static OffsetDateTime toKst(Instant instant) {
+        return instant == null ? null : instant.atZone(TimeConfig.SEOUL).toOffsetDateTime();
     }
 
     // [02 추가] 승인
