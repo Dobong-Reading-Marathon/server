@@ -53,6 +53,8 @@ class ParticipantServiceTest {
 
 		pending = enroll(user("홍길동", "01070000001"), roundId, courseA, "ACTIVE", null);
 		addLog(addBook(pending, 500), 1, 500, REVIEW_500, "APPROVED");
+		addBook(pending, 100); // 기록 없는 책도 예상 대출 권수에 들어감 → 3권
+		addBook(pending, 100);
 
 		inProgress = enroll(user("김철수", "01070000002"), roundId, courseA, "ACTIVE", null);
 		addLog(addBook(inProgress, 300), 1, 120, null, "SUBMITTED");
@@ -81,7 +83,7 @@ class ParticipantServiceTest {
 		assertThat(first.status()).isEqualTo(CompletionStatus.PENDING_APPROVAL);
 		assertThat(first.pages()).isEqualTo(new GoalInfo(500, 500, 0, 100));
 		assertThat(first.reviews()).isEqualTo(new GoalInfo(1, 1, 0, 100));
-		assertThat(first.books()).isEqualTo(new GoalInfo(1, 3, 2, 33));
+		assertThat(first.books()).isEqualTo(new GoalInfo(3, 3, 0, 100));
 		assertThat(first.completedBooks()).isEqualTo(1);
 		assertThat(first.certificateNo()).isNull();
 

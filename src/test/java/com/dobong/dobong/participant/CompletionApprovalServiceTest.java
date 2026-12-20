@@ -7,6 +7,7 @@ import com.dobong.dobong.common.ApiException;
 import com.dobong.dobong.participant.dto.CompletionApprovalRequest;
 import com.dobong.dobong.participant.dto.CompletionApprovalResponse;
 import com.dobong.dobong.participant.dto.EnrollmentDetailResponse;
+import com.dobong.dobong.participant.dto.VerifiedLoanCountResponse;
 import com.dobong.dobong.progress.CompletionStatus;
 import java.time.LocalDate;
 import java.util.Map;
@@ -36,6 +37,9 @@ class CompletionApprovalServiceTest {
 
 	@Autowired
 	private ParticipantService participantService;
+
+	@Autowired
+	private VerifiedLoanService verifiedLoanService;
 
 	@Autowired
 	private JdbcTemplate jdbcTemplate;
@@ -73,6 +77,11 @@ class CompletionApprovalServiceTest {
 		assertThat(saved.get("verified_loan_count")).isEqualTo(3);
 		assertThat(saved.get("approved_by")).isEqualTo(adminId);
 		assertThat(saved.get("approved_at")).isNotNull();
+		// 승인 때 확인한 값과 그때의 예상 대출 권수(등록한 책 1권), 확인 시각을 남긴다
+		Map<String, Object> loan = jdbcTemplate.queryForMap(
+				"SELECT verified_loan_expected, verified_loan_at FROM enrollments WHERE id = ?", first);
+		assertThat(loan.get("verified_loan_expected")).isEqualTo(1);
+		assertThat(loan.get("verified_loan_at")).isNotNull();
 
 		// 사용자별 기록 조회에도 승인 정보가 보인다
 		EnrollmentDetailResponse detail = participantService.getDetail(first);
@@ -117,6 +126,63 @@ class CompletionApprovalServiceTest {
 		assertThat(response.approvalNote()).isEqualTo("오프라인 수첩 합산");
 		assertThat(jdbcTemplate.queryForObject("SELECT approval_note FROM enrollments WHERE id = ?", String.class, enrollment))
 				.isEqualTo("오프라인 수첩 합산");
+	}
+
+	@Test
+	@DisplayName("승인 전에 대출 권수를 저장하면 판정에 바로 쓰고, 그 뒤 등록한 책도 더한다")
+	void saveVerifiedLoanCount() {
+		long enrollment = pendingParticipant("01070000307"); // 500쪽, 서평 1편, 등록한 책 1권 < 3권
+		assertThat(participantService.getDetail(enrollment).status()).isEqualTo(CompletionStatus.IN_PROGRESS);
+
+		VerifiedLoanCountResponse saved = verifiedLoanService.save(enrollment, 3);
+		assertThat(saved.status()).isEqualTo(CompletionStatus.PENDING_APPROVAL);
+		assertThat(saved.loan().expected()).isEqualTo(1);
+		assertThat(saved.loan().verifiedCount()).isEqualTo(3);
+		assertThat(saved.loan().verifiedExpected()).isEqualTo(1);
+		assertThat(saved.loan().verifiedAt()).isNotNull();
+		assertThat(saved.loan().judged()).isEqualTo(3);
+
+		// 확인 뒤 1권 더 등록 → 3 + 1
+		addBook(enrollment, 100);
+		EnrollmentDetailResponse detail = participantService.getDetail(enrollment);
+		assertThat(detail.verifiedLoanCount()).isEqualTo(3);
+		assertThat(detail.loan().booksAddedSinceVerified()).isEqualTo(1);
+		assertThat(detail.loan().judged()).isEqualTo(4);
+		assertThat(detail.progress().books().current()).isEqualTo(4);
+
+		// 고치면 그 시점의 예상 값으로 다시 남긴다
+		VerifiedLoanCountResponse edited = verifiedLoanService.save(enrollment, 2);
+		assertThat(edited.loan().verifiedExpected()).isEqualTo(2);
+		assertThat(edited.loan().judged()).isEqualTo(2);
+		assertThat(edited.status()).isEqualTo(CompletionStatus.IN_PROGRESS);
+
+		// 지우면 예상 대출 권수(등록한 책 2권)로 돌아간다
+		VerifiedLoanCountResponse cleared = verifiedLoanService.save(enrollment, null);
+		assertThat(cleared.loan().verifiedCount()).isNull();
+		assertThat(cleared.loan().verifiedAt()).isNull();
+		assertThat(cleared.loan().judged()).isEqualTo(2);
+	}
+
+	@Test
+	@DisplayName("서평과 대출 권수를 채우고 쪽수만 모자라면 완주 승인 예정자로 보이고, 상태로 거를 수 있다")
+	void approvalExpected() {
+		long enrollment = enroll("01070000308");
+		addLog(addBook(enrollment, 300), 1, 300, REVIEW_500, "APPROVED"); // 300 / 500쪽
+		verifiedLoanService.save(enrollment, 5);
+
+		assertThat(participantService.getDetail(enrollment).status()).isEqualTo(CompletionStatus.APPROVAL_EXPECTED);
+		assertThat(participantService.findAll(roundId, new ParticipantFilter(null, null, CompletionStatus.APPROVAL_EXPECTED)))
+				.extracting(p -> p.row().target().enrollmentId()).containsExactly(enrollment);
+	}
+
+	@Test
+	@DisplayName("완주 승인한 참가자의 대출 권수는 고칠 수 없고 (409), 없는 참가 신청은 404")
+	void saveVerifiedLoanCountErrors() {
+		long enrollment = pendingParticipant("01070000309");
+		service.approve(enrollment, adminId, new CompletionApprovalRequest(3, null));
+
+		assertError(() -> verifiedLoanService.save(enrollment, 10), HttpStatus.CONFLICT, "ALREADY_COMPLETED");
+		assertError(() -> verifiedLoanService.save(Long.MAX_VALUE, 3), HttpStatus.NOT_FOUND, "ENROLLMENT_NOT_FOUND");
 	}
 
 	@Test

@@ -20,9 +20,11 @@ import java.util.stream.Collectors;
 /**
  * 참가자 한 명의 정보, 누적 집계, 등록 도서별 기록 전체 (F-0802). 관리자 전용.
  *
- * @param status     IN_PROGRESS(진행 중) / PENDING_APPROVAL(완주 승인 대기) / COMPLETED(완주)
+ * @param status     IN_PROGRESS(진행 중) / APPROVAL_EXPECTED(완주 승인 예정, 쪽수만 모자람) /
+ *                   PENDING_APPROVAL(완주 승인 대기) / COMPLETED(완주)
  * @param approvedAt        완주 승인 시각. 승인 전에는 null
- * @param verifiedLoanCount 완주 승인(F-0803) 때 사서가 확인한 대출 권수. 승인 전에는 null
+ * @param verifiedLoanCount 관리자가 확인한 대출 권수 (F-0803). 승인 전에도 저장할 수 있다. 확인 전에는 null
+ * @param loan              대출 권수 자세히 (예상, 확인, 판정에 쓰는 값)
  * @param approvalNote      완주 승인 사유. 없으면 null
  * @param progress          누적 집계. 모양은 내 진행 현황(F-0601)과 같다
  * @param books             등록 순서. 집계에 들어가지 않는 책도 모두 넣는다
@@ -36,6 +38,7 @@ public record EnrollmentDetailResponse(
 		String certificateNo,
 		Instant approvedAt,
 		Integer verifiedLoanCount,
+		LoanInfo loan,
 		String approvalNote,
 		Instant enrolledAt,
 		ProgressInfo progress,
@@ -57,7 +60,8 @@ public record EnrollmentDetailResponse(
 				completion.status(),
 				row.certificateNo(),
 				row.approvedAt(),
-				row.verifiedLoanCount(),
+				target.verifiedLoanCount(),
+				LoanInfo.of(target, row.verifiedLoanAt()),
 				row.approvalNote(),
 				row.enrolledAt(),
 				new ProgressInfo(
@@ -83,7 +87,7 @@ public record EnrollmentDetailResponse(
 	/**
 	 * @param pages   누적 쪽수 / 코스 완주 쪽수. 판정에 씀
 	 * @param reviews 서평 편수 / 코스 서평 편수. 판정에 씀
-	 * @param books   내서재 소장도서 수 / 코스 대출 권수. 참고용이라 판정에 쓰지 않음
+	 * @param books   판정에 쓰는 대출 권수 / 코스 대출 권수. 판정에 씀
 	 */
 	public record ProgressInfo(GoalInfo pages, GoalInfo reviews, GoalInfo books, double readKm, int completedBooks) {
 	}

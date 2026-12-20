@@ -18,10 +18,12 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * 완주 승인 (F-0803). 사서가 참가자의 완주를 확정하고 인증서 번호를 붙인다.
  *
- * 승인 조건: 쪽수와 서평 편수가 코스 기준을 채움(완주 승인 대기, F-0601) + 사서가 확인한 대출 권수 ≥ 코스 대출 권수.
+ * 승인 조건: 쪽수와 서평 편수가 코스 기준을 채움 + 사서가 승인할 때 다시 확인한 대출 권수 ≥ 코스 대출 권수.
+ * 판정용 대출 권수(예상 값에 보정을 더한 값)로 바로 확정하지 않고, 요청의 대출 권수를 쓴다.
  * 조건을 못 채워도 사유(note)를 적으면 승인할 수 있다. 도서관은 오프라인 수첩 기록도 합산하므로 앱 집계만으로는 부족할 수 있다.
  *
- * 승인하면 그 시점의 값은 저장하지 않고 상태(COMPLETED)와 승인 정보만 남긴다. 집계는 계속 조회할 때 계산한다.
+ * 승인하면 그 시점의 집계 값은 저장하지 않고 상태(COMPLETED)와 승인 정보만 남긴다. 집계는 계속 조회할 때 계산한다.
+ * 승인 때 확인한 대출 권수는 확인값으로 저장하고, 그 시점의 예상 대출 권수와 확인 시각도 함께 남긴다.
  */
 @Service
 @RequiredArgsConstructor
@@ -49,7 +51,7 @@ public class CompletionApprovalService {
 
 		ParticipantRow row = participantRepository.findById(enrollmentId).orElseThrow();
 		Completion completion = Completion.of(row.target(), readingProgressService.getProgress(enrollmentId));
-		boolean criteriaMet = completion.status() == CompletionStatus.PENDING_APPROVAL
+		boolean criteriaMet = completion.pages().met() && completion.reviews().met()
 				&& request.verifiedLoanCount() >= row.target().targetBooks();
 		String note = request.note() == null || request.note().isBlank() ? null : request.note().strip();
 		if (!criteriaMet && note == null) {
@@ -60,11 +62,11 @@ public class CompletionApprovalService {
 		Instant now = clock.instant();
 		jdbcTemplate.update("""
 				UPDATE enrollments
-				   SET status = 'COMPLETED', verified_loan_count = ?, approval_note = ?, approved_by = ?,
-				       approved_at = ?, certificate_no = ?, updated_at = ?
+				   SET status = 'COMPLETED', verified_loan_count = ?, verified_loan_expected = ?, verified_loan_at = ?,
+				       approval_note = ?, approved_by = ?, approved_at = ?, certificate_no = ?, updated_at = ?
 				 WHERE id = ?""",
-				request.verifiedLoanCount(), note, adminId, Timestamp.from(now), certificateNo, Timestamp.from(now),
-				enrollmentId);
+				request.verifiedLoanCount(), row.target().registeredBooks(), Timestamp.from(now),
+				note, adminId, Timestamp.from(now), certificateNo, Timestamp.from(now), enrollmentId);
 
 		return new CompletionApprovalResponse(enrollmentId, CompletionStatus.COMPLETED, certificateNo,
 				request.verifiedLoanCount(), note, now);

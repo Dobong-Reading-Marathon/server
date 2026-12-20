@@ -3,26 +3,41 @@ package com.dobong.dobong.progress;
 /**
  * 참가자 한 명의 완주 판정 결과 (F-0601). DB에 접근하지 않는 순수 계산이다.
  *
- * 판정 기준은 쪽수와 서평 편수다. 대출 권수는 앱이 셀 수 없어서 판정에 넣지 않고, 사서가 완주를 승인할 때 확인한다
- * (도서관 완주 기준 문서). 그래서 books는 화면에 보여 주는 참고값이다.
+ * 판정 기준은 서평 편수, 대출 권수, 쪽수다 (도서관 답변 2026-12-01).
+ * <ul>
+ *   <li>셋 다 채움 → 완주 승인 대기</li>
+ *   <li>서평 편수와 대출 권수만 채움 (쪽수만 모자람) → 완주 승인 예정자</li>
+ *   <li>그 밖 → 진행 중</li>
+ * </ul>
+ * 대출 권수는 {@link EnrollmentTarget#loanCount()}를 쓴다. 관리자가 확인한 값이 없으면 예상 대출 권수(내 서재에 등록한 책 수)다.
  *
  * @param pages   누적 쪽수 / 코스 완주 쪽수
  * @param reviews 서평 편수 / 코스 서평 편수
- * @param books   내서재 소장도서 수 / 코스 대출 권수. 판정에 쓰지 않음
+ * @param books   판정에 쓰는 대출 권수 / 코스 대출 권수
  */
 public record Completion(CompletionStatus status, Goal pages, Goal reviews, Goal books) {
 
 	public static Completion of(EnrollmentTarget target, ReadingProgress progress) {
 		Goal pages = new Goal(progress.readPages(), target.targetPages());
 		Goal reviews = new Goal(progress.reviewCount(), target.targetReviews());
-		Goal books = new Goal(target.libraryBooks(), target.targetBooks());
-		return new Completion(judge(target.completed(), pages, reviews), pages, reviews, books);
+		Goal books = new Goal(target.loanCount(), target.targetBooks());
+		return new Completion(judge(target.completed(), pages, reviews, books), pages, reviews, books);
 	}
 
-	private static CompletionStatus judge(boolean approvedByLibrarian, Goal pages, Goal reviews) {
+	/**
+	 * 참가자 본인 화면에 보여 줄 상태. 완주 승인 예정자는 참가자에게 보일지 정하지 않아서(도서관 확인 전) 진행 중으로 보낸다.
+	 */
+	public CompletionStatus statusForParticipant() {
+		return status == CompletionStatus.APPROVAL_EXPECTED ? CompletionStatus.IN_PROGRESS : status;
+	}
+
+	private static CompletionStatus judge(boolean approvedByLibrarian, Goal pages, Goal reviews, Goal books) {
 		if (approvedByLibrarian) {
 			return CompletionStatus.COMPLETED;
 		}
-		return pages.met() && reviews.met() ? CompletionStatus.PENDING_APPROVAL : CompletionStatus.IN_PROGRESS;
+		if (!reviews.met() || !books.met()) {
+			return CompletionStatus.IN_PROGRESS;
+		}
+		return pages.met() ? CompletionStatus.PENDING_APPROVAL : CompletionStatus.APPROVAL_EXPECTED;
 	}
 }

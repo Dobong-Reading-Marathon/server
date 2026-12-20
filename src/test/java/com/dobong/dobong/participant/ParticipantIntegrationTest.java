@@ -192,6 +192,31 @@ class ParticipantIntegrationTest {
 	}
 
 	@Test
+	@DisplayName("확인한 대출 권수 저장: 관리자는 200, 음수는 400, 참가자 토큰은 401")
+	void saveVerifiedLoanCount() throws Exception {
+		String userToken = signup(phone);
+		String adminToken = adminLogin();
+		long courseId = jdbc.queryForObject("INSERT INTO courses (round_id, name, target_pages, target_reviews, target_books) VALUES (?, '하프코스', 17500, 10, 50) RETURNING id",
+				Long.class, roundId);
+		long enrollment = jdbc.queryForObject("INSERT INTO enrollments (user_id, round_id, course_id) SELECT id, ?, ? FROM users WHERE phone = ? RETURNING id",
+				Long.class, roundId, courseId, phone);
+		String path = "/api/admin/enrollments/" + enrollment + "/verified-loan-count";
+
+		HttpResponse<String> saved = put(path, adminToken, "{\"verifiedLoanCount\":12}");
+		assertThat(saved.statusCode()).isEqualTo(200);
+		assertThat(saved.body())
+				.contains("\"status\":\"IN_PROGRESS\"")
+				.contains("\"verifiedCount\":12")
+				.contains("\"judged\":12");
+		assertThat(put(path, adminToken, "{\"verifiedLoanCount\":-1}").statusCode()).isEqualTo(400);
+		assertThat(put(path, userToken, "{\"verifiedLoanCount\":12}").statusCode()).isEqualTo(401);
+
+		HttpResponse<String> cleared = put(path, adminToken, "{\"verifiedLoanCount\":null}");
+		assertThat(cleared.statusCode()).isEqualTo(200);
+		assertThat(cleared.body()).contains("\"verifiedCount\":null");
+	}
+
+	@Test
 	@DisplayName("로그인하지 않으면 401")
 	void unauthorized() throws Exception {
 		assertThat(get("/api/admin/rounds/" + roundId + "/enrollments", null).statusCode()).isEqualTo(401);
@@ -238,6 +263,15 @@ class ParticipantIntegrationTest {
 				.header("Content-Type", "application/json")
 				.header("Authorization", "Bearer " + token)
 				.POST(HttpRequest.BodyPublishers.ofString(json))
+				.build();
+		return http.send(request, HttpResponse.BodyHandlers.ofString());
+	}
+
+	private HttpResponse<String> put(String path, String token, String json) throws Exception {
+		HttpRequest request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
+				.header("Content-Type", "application/json")
+				.header("Authorization", "Bearer " + token)
+				.PUT(HttpRequest.BodyPublishers.ofString(json))
 				.build();
 		return http.send(request, HttpResponse.BodyHandlers.ofString());
 	}

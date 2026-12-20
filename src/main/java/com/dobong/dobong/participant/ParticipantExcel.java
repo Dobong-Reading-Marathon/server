@@ -49,12 +49,12 @@ public final class ParticipantExcel {
 			new Column("쪽수 진행률(%)", p -> p.completion().pages().percent()),
 			new Column("서평 편수", p -> p.completion().reviews().current()),
 			new Column("완주 서평 편수", p -> p.completion().reviews().target()),
-			new Column("소장도서 권수", p -> p.completion().books().current()),
+			new Column("예상 대출 권수", p -> p.row().target().registeredBooks()),
 			new Column("완독 권수", p -> p.progress().completedBooks()),
 			new Column("km", p -> p.progress().readKm()),
 			new Column("인증서 번호", p -> p.row().certificateNo()),
 			new Column("완주 승인일", p -> date(p.row().approvedAt())),
-			new Column("확인한 대출 권수", p -> p.row().verifiedLoanCount()),
+			new Column("확인한 대출 권수", p -> p.row().target().verifiedLoanCount()),
 			new Column("승인 사유", p -> p.row().approvalNote()),
 			new Column("신청일", p -> date(p.row().enrolledAt())));
 
@@ -125,6 +125,7 @@ public final class ParticipantExcel {
 	private static String label(CompletionStatus status) {
 		return switch (status) {
 			case IN_PROGRESS -> "진행 중";
+			case APPROVAL_EXPECTED -> "완주 승인 예정";
 			case PENDING_APPROVAL -> "완주 승인 대기";
 			case COMPLETED -> "완주";
 		};
