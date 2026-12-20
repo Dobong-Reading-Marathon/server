@@ -64,6 +64,18 @@ public class Course {
 		return course;
 	}
 
+	// 관리자 코스·완주 기준 수정 (F-0806). 값 검사는 AdminRoundService
+	// 집계 값은 저장하지 않으므로 기준을 바꾸면 진행 현황·완주 판정에 바로 반영됨
+	public void update(String name, boolean family, int targetPages, int targetBooks, int targetReviews,
+			int sortOrder) {
+		this.name = name;
+		this.family = family;
+		this.targetPages = targetPages;
+		this.targetBooks = targetBooks;
+		this.targetReviews = targetReviews;
+		this.sortOrder = sortOrder;
+	}
+
 	// 화면 표시용 거리. 1,000쪽 = 1km
 	public double distanceKm() {
 		return targetPages / 1000.0;

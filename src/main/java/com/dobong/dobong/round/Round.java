@@ -14,7 +14,7 @@ import lombok.NoArgsConstructor;
 /**
  * 회차 (rounds 테이블)
  *
- * 지금은 V6 마이그레이션으로만 만들어짐. 관리자 생성·수정은 F-0806에서 추가.
+ * 2027년 1회차는 V6 버전 파일로 들어감. 관리자 추가·수정·삭제는 AdminRoundService (F-0806)
  */
 @Entity
 @Table(name = "rounds")
@@ -56,6 +56,17 @@ public class Round {
 		round.applyStart = applyStart;
 		round.applyEnd = applyEnd;
 		return round;
+	}
+
+	// 관리자 회차 수정 (F-0806). 값 검사는 AdminRoundService
+	public void update(int year, int roundNo, LocalDate startDate, LocalDate endDate,
+			LocalDate applyStart, LocalDate applyEnd) {
+		this.year = year;
+		this.roundNo = roundNo;
+		this.startDate = startDate;
+		this.endDate = endDate;
+		this.applyStart = applyStart;
+		this.applyEnd = applyEnd;
 	}
 
 	// 오늘 참가 신청을 받는지 (시작일·마감일 당일 포함)
