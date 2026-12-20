@@ -139,4 +139,14 @@ public interface AdminSubmissionRepository extends Repository<ReadingLog, Long> 
     // [02 추가] 0건 갱신됐을 때 "없는 기록"인지 "상태가 안 맞는 기록"인지 구분용
     @Query(value = "SELECT status FROM reading_logs WHERE id = :id", nativeQuery = true)
     Optional<String> findStatus(@Param("id") Long id);
+
+    // 알림 받을 참가자 찾기: 독서기록 → 등록 도서 → 참가 신청 → 회원 (F-0407)
+    @Query(value = """
+            SELECT e.user_id
+              FROM reading_logs rl
+              JOIN enrollment_books eb ON eb.id = rl.enrollment_book_id
+              JOIN enrollments e       ON e.id = eb.enrollment_id
+             WHERE rl.id = :id
+            """, nativeQuery = true)
+    Optional<Long> findUserIdByReadingLogId(@Param("id") Long id);
 }

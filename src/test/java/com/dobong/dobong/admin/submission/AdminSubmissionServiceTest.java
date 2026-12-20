@@ -9,7 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class AdminSubmissionServiceTest {
 
-    private final AdminSubmissionService service = new AdminSubmissionService(null);
+        private final AdminSubmissionService service = new AdminSubmissionService(null, null);
 
     @Test
     void statusValidation() {
