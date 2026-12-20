@@ -11,7 +11,7 @@ import java.time.Instant;
  *
  * @param expected                내 서재에 등록한 책 수. 예상 대출 권수
  * @param verifiedCount           관리자가 확인한 대출 권수. 확인 전에는 null
- * @param verifiedExpected        확인 당시 예상 대출 권수. 확인 전, 또는 확인 당시 값을 모르면(V18 전 승인) null
+ * @param verifiedExpected        확인 당시 예상 대출 권수. 확인 전, 또는 확인 당시 값을 모르면(V19 전 승인) null
  * @param verifiedAt              확인 시각. 확인 전에는 null
  * @param booksAddedSinceVerified 확인 뒤 새로 등록한 책 수. 책을 지웠으면 음수. 확인 전에는 0
  * @param judged                  완주 판정에 쓰는 대출 권수
