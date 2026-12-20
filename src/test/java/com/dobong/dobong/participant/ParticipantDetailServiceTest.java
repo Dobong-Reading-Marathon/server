@@ -79,7 +79,7 @@ class ParticipantDetailServiceTest {
 		assertThat(detail.status()).isEqualTo(CompletionStatus.IN_PROGRESS);
 		assertThat(detail.progress().pages()).isEqualTo(new GoalInfo(450, 1000, 550, 45));
 		assertThat(detail.progress().reviews()).isEqualTo(new GoalInfo(1, 2, 1, 50));
-		assertThat(detail.progress().books()).isEqualTo(new GoalInfo(3, 5, 2, 60)); // 소장도서 3권
+		assertThat(detail.progress().books()).isEqualTo(new GoalInfo(4, 5, 1, 80)); // 내 서재에 등록한 책 4권 (소장도서 아닌 책도 셈)
 		assertThat(detail.progress().completedBooks()).isEqualTo(1);
 
 		assertThat(detail.books()).extracting(BookDetail::enrollmentBookId).containsExactly(owned, partial, notOwned, empty);

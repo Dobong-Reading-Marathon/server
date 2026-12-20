@@ -50,7 +50,7 @@ class CompletionServiceTest {
 		long enrollment = enroll(userId, "ACTIVE");
 		addLog(addBook(enrollment, 300, true), 1, 300, REVIEW_500, "APPROVED");
 		addLog(addBook(enrollment, 300, true), 1, 120, null, "SUBMITTED");
-		addBook(enrollment, 100, false); // 소장도서 아님: 권수에 안 셈
+		addBook(enrollment, 100, false); // 소장도서 아니어도 예상 대출 권수에는 셈 (내 서재에 등록한 책 수)
 
 		ProgressResponse response = service.getMyProgress(userId, enrollment);
 
@@ -60,20 +60,33 @@ class CompletionServiceTest {
 		assertThat(response.status()).isEqualTo(CompletionStatus.IN_PROGRESS);
 		assertThat(response.pages()).isEqualTo(new GoalInfo(420, 500, 80, 84));
 		assertThat(response.reviews()).isEqualTo(new GoalInfo(1, 2, 1, 50));
-		assertThat(response.books()).isEqualTo(new GoalInfo(2, 3, 1, 66));
+		assertThat(response.books()).isEqualTo(new GoalInfo(3, 3, 0, 100));
 		assertThat(response.readKm()).isEqualTo(0.42);
 		assertThat(response.completedBooks()).isEqualTo(1);
 	}
 
 	@Test
-	@DisplayName("쪽수와 서평 편수를 채우면 완주 승인 대기")
+	@DisplayName("쪽수, 서평 편수, 대출 권수를 채우면 완주 승인 대기")
 	void pendingApproval() {
 		long userId = user("01000000102");
 		long enrollment = enroll(userId, "ACTIVE");
 		addLog(addBook(enrollment, 300, true), 1, 300, REVIEW_500, "APPROVED");
 		addLog(addBook(enrollment, 200, true), 1, 200, REVIEW_500, "APPROVED");
+		addBook(enrollment, 100, true); // 3권
 
 		assertThat(service.getMyProgress(userId, enrollment).status()).isEqualTo(CompletionStatus.PENDING_APPROVAL);
+	}
+
+	@Test
+	@DisplayName("쪽수만 모자란 완주 승인 예정자는 참가자 화면에 진행 중으로 보인다")
+	void approvalExpectedHiddenFromParticipant() {
+		long userId = user("01000000106");
+		long enrollment = enroll(userId, "ACTIVE");
+		addLog(addBook(enrollment, 300, true), 1, 100, REVIEW_500, "APPROVED");
+		addLog(addBook(enrollment, 200, true), 1, 100, REVIEW_500, "APPROVED");
+		addBook(enrollment, 100, true); // 3권, 200 / 500쪽
+
+		assertThat(service.getMyProgress(userId, enrollment).status()).isEqualTo(CompletionStatus.IN_PROGRESS);
 	}
 
 	@Test

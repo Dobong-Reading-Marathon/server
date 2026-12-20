@@ -10,7 +10,7 @@ import org.springframework.stereotype.Repository;
 /**
  * 완주 판정에 필요한 참가 신청, 회차, 코스 기준을 조회한다.
  *
- * Enrollment, Round, Course 엔티티가 있지만, 코스 기준과 소장도서 수를 쿼리 한 번에 읽으려고 SQL로 직접 조회한다.
+ * Enrollment, Round, Course 엔티티가 있지만, 코스 기준과 등록한 책 수를 쿼리 한 번에 읽으려고 SQL로 직접 조회한다.
  */
 @Repository
 @RequiredArgsConstructor
@@ -34,8 +34,9 @@ public class EnrollmentTargetRepository {
 			       e.status = 'COMPLETED' AS completed,
 			       (SELECT count(*)
 			          FROM enrollment_books eb
-			         WHERE eb.enrollment_id = e.id
-			           AND eb.is_library_owned) AS library_books""";
+			         WHERE eb.enrollment_id = e.id) AS registered_books,
+			       e.verified_loan_count,
+			       e.verified_loan_expected""";
 
 	private static final String SELECT = "SELECT " + COLUMNS + """
 
@@ -56,7 +57,9 @@ public class EnrollmentTargetRepository {
 			rs.getInt("target_books"),
 			rs.getInt("target_reviews"),
 			rs.getBoolean("completed"),
-			rs.getInt("library_books"));
+			rs.getInt("registered_books"),
+			rs.getObject("verified_loan_count", Integer.class),
+			rs.getObject("verified_loan_expected", Integer.class));
 
 	private final NamedParameterJdbcTemplate jdbcTemplate;
 

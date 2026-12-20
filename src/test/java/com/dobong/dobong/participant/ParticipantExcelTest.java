@@ -31,6 +31,7 @@ class ParticipantExcelTest {
 	private static final int TARGET_PAGES = 7;
 	private static final int PAGE_PERCENT = 8;
 	private static final int REVIEWS = 9;
+	private static final int EXPECTED_LOANS = 11;
 	private static final int KM = 13;
 	private static final int CERTIFICATE = 14;
 	private static final int APPROVED_AT = 15;
@@ -50,6 +51,7 @@ class ParticipantExcelTest {
 		Row header = sheet.getRow(0);
 		assertThat(header.getCell(NAME).getStringCellValue()).isEqualTo("이름");
 		assertThat(header.getCell(PHONE).getStringCellValue()).isEqualTo("전화번호");
+		assertThat(header.getCell(EXPECTED_LOANS).getStringCellValue()).isEqualTo("예상 대출 권수");
 
 		Row row = sheet.getRow(1);
 		assertThat(row.getCell(ID).getNumericCellValue()).isEqualTo(15);
@@ -61,6 +63,7 @@ class ParticipantExcelTest {
 		assertThat(row.getCell(PAGE_PERCENT).getNumericCellValue()).isEqualTo(71);
 		assertThat(row.getCell(REVIEWS).getNumericCellValue()).isEqualTo(7);
 		assertThat(row.getCell(KM).getNumericCellValue()).isEqualTo(12.45);
+		assertThat(row.getCell(EXPECTED_LOANS).getNumericCellValue()).isEqualTo(21);
 	}
 
 	@Test
@@ -124,11 +127,12 @@ class ParticipantExcelTest {
 
 	/** 하프코스(17,500쪽, 서평 10편, 대출 50권) 참가자 */
 	private static Participant participant(String name, String phone, boolean completed, int readPages, int reviews) {
-		EnrollmentTarget target = new EnrollmentTarget(15, 2, 2027, 1, 7, "하프코스", false, 17500, 50, 10, completed, 21);
+		EnrollmentTarget target = new EnrollmentTarget(15, 2, 2027, 1, 7, "하프코스", false, 17500, 50, 10, completed, 21,
+				completed ? 52 : null, null);
 		ParticipantRow row = new ParticipantRow(target, 10, name, phone, "LM-0001",
 				completed ? "DB-2027-0001" : null,
 				completed ? Instant.parse("2027-11-30T01:00:00Z") : null,
-				completed ? 52 : null,
+				completed ? Instant.parse("2027-11-30T01:00:00Z") : null,
 				completed ? "오프라인 수첩 합산" : null,
 				Instant.parse("2027-02-01T15:30:00Z"));
 		return Participant.of(row, new ReadingProgress(15, readPages, 3, reviews));
