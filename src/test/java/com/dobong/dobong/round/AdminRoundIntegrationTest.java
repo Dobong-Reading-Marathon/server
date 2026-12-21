@@ -21,12 +21,14 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 
 /**
  * [F-0806] 회차 관리를 HTTP로 확인. 로컬 DB 필요
- * - 일반 관리자를 SQL로 만들고, 2090년 회차를 만든 뒤 끝나면 코스 → 회차 → 관리자 순서로 지움
+ * - 일반 관리자를 SQL로 만들고, 2090년 회차(진행 전)·2089년 회차(이미 끝남)를 쓴 뒤
+ *   끝나면 참가 → 코스 → 회차 → 회원 → 관리자 순서로 지움
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class AdminRoundIntegrationTest {
 
 	private static final int YEAR = 2090;
+	private static final int ENDED_YEAR = 2089;
 	private static final String PASSWORD = "round-admin-2027!";
 	private static final Pattern TOKEN = Pattern.compile("\"token\"\\s*:\\s*\"([^\"]+)\"");
 	private static final Pattern ID = Pattern.compile("^\\{\\s*\"id\"\\s*:\\s*(\\d+)");
@@ -39,10 +41,13 @@ class AdminRoundIntegrationTest {
 
 	private final HttpClient http = HttpClient.newHttpClient();
 	private String loginId;
+	private String phone;
 
 	@BeforeEach
 	void setUp() {
-		loginId = "rounds" + ThreadLocalRandom.current().nextInt(100_000, 1_000_000);
+		int n = ThreadLocalRandom.current().nextInt(100_000, 1_000_000);
+		loginId = "rounds" + n;
+		phone = "0108" + n + "1";
 		cleanUp();
 		jdbc.update("INSERT INTO admins (login_id, password_hash, name, role) VALUES (?, ?, '일반관리자', 'STAFF')",
 				loginId, new BCryptPasswordEncoder().encode(PASSWORD));
@@ -50,8 +55,11 @@ class AdminRoundIntegrationTest {
 
 	@AfterEach
 	void cleanUp() {
-		jdbc.update("DELETE FROM courses WHERE round_id IN (SELECT id FROM rounds WHERE year = ?)", YEAR);
-		jdbc.update("DELETE FROM rounds WHERE year = ?", YEAR);
+		String rounds = "SELECT id FROM rounds WHERE year IN (" + YEAR + ", " + ENDED_YEAR + ")";
+		jdbc.update("DELETE FROM enrollments WHERE round_id IN (" + rounds + ")");
+		jdbc.update("DELETE FROM courses WHERE round_id IN (" + rounds + ")");
+		jdbc.update("DELETE FROM rounds WHERE id IN (" + rounds + ")");
+		jdbc.update("DELETE FROM users WHERE phone = ?", phone);
 		jdbc.update("DELETE FROM admins WHERE login_id = ?", loginId);
 	}
 
@@ -113,6 +121,96 @@ class AdminRoundIntegrationTest {
 		assertThat(send("GET", "/api/admin/rounds/999999999", token, null).statusCode()).isEqualTo(404);
 		assertThat(send("GET", "/api/admin/rounds", null, null).statusCode()).isEqualTo(401);
 		assertThat(send("GET", "/api/admin/rounds", "not-a-token", null).statusCode()).isEqualTo(401);
+	}
+
+	@Test
+	@DisplayName("코스 추가(맨 뒤) → 신청자 있으면 기준 수정 200·가족 변경 409·삭제 409 → 신청자 없는 코스 삭제 204 → 마지막 코스 409 → 기간 수정 200")
+	void editCourses() throws Exception {
+		String token = adminToken();
+		long roundId = id(send("POST", "/api/admin/rounds", token, round("2090-06-30", """
+				[{"name":"풀코스","targetPages":0,"targetBooks":140,"targetReviews":30}]""")).body());
+		long full = jdbc.queryForObject("SELECT id FROM courses WHERE round_id = ?", Long.class, roundId);
+
+		HttpResponse<String> added = send("POST", "/api/admin/rounds/" + roundId + "/courses", token, """
+				{"name":" 하프코스 ","targetPages":0,"targetBooks":70,"targetReviews":20}""");
+		assertThat(added.statusCode()).isEqualTo(201);
+		assertThat(added.body()).contains("\"name\":\"하프코스\"").contains("\"sortOrder\":2")
+				.contains("\"enrollmentCount\":0");
+		long half = id(added.body());
+		assertThat(send("POST", "/api/admin/rounds/" + roundId + "/courses", token, """
+				{"name":"하프코스","targetPages":0,"targetBooks":1,"targetReviews":1}""").body())
+				.contains("DUPLICATE_COURSE_NAME");
+
+		// 풀코스에 신청자 1명
+		Long userId = jdbc.queryForObject("""
+				INSERT INTO users (login_id, name, phone, password_hash, privacy_agreed_at, privacy_agreed_version)
+				VALUES (?, '코스수정시험', ?, 'x', now(), 1) RETURNING id""", Long.class, "u" + phone, phone);
+		jdbc.update("INSERT INTO enrollments (user_id, round_id, course_id) VALUES (?, ?, ?)", userId, roundId, full);
+
+		HttpResponse<String> updated = send("PUT", "/api/admin/courses/" + full, token, """
+				{"name":"풀코스(42km)","family":false,"targetPages":0,"targetBooks":120,"targetReviews":25,"sortOrder":1}""");
+		assertThat(updated.statusCode()).isEqualTo(200);
+		assertThat(updated.body()).contains("\"targetBooks\":120").contains("\"enrollmentCount\":1")
+				.doesNotContain(phone).doesNotContain("코스수정시험");
+
+		HttpResponse<String> family = send("PUT", "/api/admin/courses/" + full, token, """
+				{"name":"풀코스(42km)","family":true,"targetPages":0,"targetBooks":120,"targetReviews":25,"sortOrder":1}""");
+		assertThat(family.statusCode()).isEqualTo(409);
+		assertThat(family.body()).contains("COURSE_FAMILY_LOCKED");
+
+		HttpResponse<String> inUse = send("DELETE", "/api/admin/courses/" + full, token, null);
+		assertThat(inUse.statusCode()).isEqualTo(409);
+		assertThat(inUse.body()).contains("COURSE_IN_USE");
+
+		HttpResponse<String> detail = send("GET", "/api/admin/rounds/" + roundId, token, null);
+		assertThat(detail.body()).contains("\"ended\":false").contains("\"enrollmentCount\":1");
+
+		assertThat(send("DELETE", "/api/admin/courses/" + half, token, null).statusCode()).isEqualTo(204);
+
+		// 신청자를 빼면 풀코스가 마지막 코스라 삭제 불가
+		jdbc.update("DELETE FROM enrollments WHERE user_id = ?", userId);
+		HttpResponse<String> last = send("DELETE", "/api/admin/courses/" + full, token, null);
+		assertThat(last.statusCode()).isEqualTo(409);
+		assertThat(last.body()).contains("LAST_COURSE");
+
+		HttpResponse<String> period = send("PUT", "/api/admin/rounds/" + roundId, token, """
+				{"startDate":"2090-01-04","endDate":"2090-11-30","applyStart":"2090-03-02","applyEnd":"2090-07-31"}""");
+		assertThat(period.statusCode()).isEqualTo(200);
+		assertThat(period.body()).contains("\"applyEnd\":\"2090-07-31\"").contains("\"year\":2090");
+		assertThat(send("PUT", "/api/admin/rounds/" + roundId, token, """
+				{"startDate":"2090-01-04","endDate":"2090-11-30","applyStart":"2090-03-02","applyEnd":"2090-12-31"}""")
+				.body()).contains("INVALID_DATES");
+	}
+
+	@Test
+	@DisplayName("끝난 회차는 기간 수정·코스 추가·수정·삭제 모두 409 ROUND_ENDED, 없는 코스 404")
+	void endedRoundIsLocked() throws Exception {
+		String token = adminToken();
+		Long roundId = jdbc.queryForObject("""
+				INSERT INTO rounds (round_no, year, start_date, end_date, apply_start, apply_end)
+				VALUES (1, ?, '2020-01-02', '2020-11-30', '2020-03-02', '2020-06-30') RETURNING id""", Long.class, ENDED_YEAR);
+		Long courseId = jdbc.queryForObject("""
+				INSERT INTO courses (round_id, name, is_family, target_pages, target_books, target_reviews, sort_order)
+				VALUES (?, '걷기코스', FALSE, 0, 20, 5, 1) RETURNING id""", Long.class, roundId);
+		jdbc.update("""
+				INSERT INTO courses (round_id, name, is_family, target_pages, target_books, target_reviews, sort_order)
+				VALUES (?, '단축코스', FALSE, 0, 40, 10, 2)""", roundId);
+
+		assertThat(send("GET", "/api/admin/rounds/" + roundId, token, null).body()).contains("\"ended\":true");
+		assertThat(send("PUT", "/api/admin/rounds/" + roundId, token, """
+				{"startDate":"2020-01-02","endDate":"2020-12-31","applyStart":"2020-03-02","applyEnd":"2020-06-30"}""")
+				.body()).contains("ROUND_ENDED");
+		assertThat(send("POST", "/api/admin/rounds/" + roundId + "/courses", token, """
+				{"name":"하프코스","targetPages":0,"targetBooks":70,"targetReviews":20}""").body()).contains("ROUND_ENDED");
+		HttpResponse<String> update = send("PUT", "/api/admin/courses/" + courseId, token, """
+				{"name":"걷기코스","family":false,"targetPages":0,"targetBooks":10,"targetReviews":5,"sortOrder":1}""");
+		assertThat(update.statusCode()).isEqualTo(409);
+		assertThat(update.body()).contains("ROUND_ENDED");
+		assertThat(send("DELETE", "/api/admin/courses/" + courseId, token, null).statusCode()).isEqualTo(409);
+		assertThat(jdbc.queryForObject("SELECT target_books FROM courses WHERE id = ?", Integer.class, courseId))
+				.isEqualTo(20);
+
+		assertThat(send("DELETE", "/api/admin/courses/999999999", token, null).statusCode()).isEqualTo(404);
 	}
 
 	// ------------------------------------------------------------
