@@ -12,7 +12,7 @@ import com.dobong.dobong.common.ApiException;
 import com.dobong.dobong.round.dto.AdminRoundItem;
 import com.dobong.dobong.round.dto.CourseCreateRequest;
 import com.dobong.dobong.round.dto.CourseUpdateRequest;
-import com.dobong.dobong.round.dto.RoundPeriodRequest;
+import com.dobong.dobong.round.dto.RoundUpdateRequest;
 import com.dobong.dobong.round.dto.RoundCreateRequest;
 import java.time.Clock;
 import java.time.Instant;
@@ -40,7 +40,7 @@ class AdminRoundServiceTest {
 	private static RoundCreateRequest req(String start, String end, String applyStart, String applyEnd,
 			List<CourseCreateRequest> courses) {
 		return new RoundCreateRequest(2028, LocalDate.parse(start), LocalDate.parse(end), LocalDate.parse(applyStart),
-				LocalDate.parse(applyEnd), courses);
+				LocalDate.parse(applyEnd), courses, null);
 	}
 
 	private static Round round(long id, int year) {
@@ -120,9 +120,9 @@ class AdminRoundServiceTest {
 	@DisplayName("끝난 회차는 기간 수정·코스 추가 409, 바꾸지 않음")
 	void endedRoundLocked() {
 		Round old = lockedRound(1L, 2026); // 2026-11-30 종료
-		RoundPeriodRequest period = new RoundPeriodRequest(LocalDate.of(2026, 1, 4), LocalDate.of(2026, 12, 31),
-				LocalDate.of(2026, 3, 2), LocalDate.of(2026, 6, 30));
-		assertThatThrownBy(() -> service.updatePeriod(1L, 1L, period)).hasMessageContaining("운영이 끝난 회차");
+		RoundUpdateRequest period = new RoundUpdateRequest(LocalDate.of(2026, 1, 4), LocalDate.of(2026, 12, 31),
+				LocalDate.of(2026, 3, 2), LocalDate.of(2026, 6, 30), "시상");
+		assertThatThrownBy(() -> service.update(1L, 1L, period)).hasMessageContaining("운영이 끝난 회차");
 		assertThatThrownBy(() -> service.addCourse(1L, 1L, COURSES.get(0))).hasMessageContaining("운영이 끝난 회차");
 		assertThat(old.getEndDate()).isEqualTo(LocalDate.of(2026, 11, 30));
 		verify(courseRepository, never()).saveAndFlush(any());
@@ -132,9 +132,9 @@ class AdminRoundServiceTest {
 	@DisplayName("기간 수정: 날짜 순서가 틀리면 INVALID_DATES, 바꾸지 않음")
 	void periodDates() {
 		Round r = lockedRound(2L, 2027);
-		RoundPeriodRequest bad = new RoundPeriodRequest(LocalDate.of(2027, 1, 4), LocalDate.of(2027, 11, 30),
-				LocalDate.of(2027, 3, 2), LocalDate.of(2027, 12, 1));
-		assertThatThrownBy(() -> service.updatePeriod(1L, 2L, bad)).hasMessageContaining("운영 종료일");
+		RoundUpdateRequest bad = new RoundUpdateRequest(LocalDate.of(2027, 1, 4), LocalDate.of(2027, 11, 30),
+				LocalDate.of(2027, 3, 2), LocalDate.of(2027, 12, 1), "시상");
+		assertThatThrownBy(() -> service.update(1L, 2L, bad)).hasMessageContaining("운영 종료일");
 		assertThat(r.getApplyEnd()).isNull();
 	}
 
@@ -193,5 +193,31 @@ class AdminRoundServiceTest {
 		assertThatThrownBy(() -> service.deleteCourse(1L, 7L)).hasMessageContaining("1개 이상");
 
 		verify(courseRepository, never()).delete(any());
+	}
+
+	// ---- 시상 안내 (F-0204) ----
+
+	@Test
+	@DisplayName("시상 안내: 줄바꿈은 \\n으로, 앞뒤 공백 제거, 비우면 null로 저장")
+	void awardTextNormalized() {
+		Round r = lockedRound(2L, 2027);
+		RoundUpdateRequest req = new RoundUpdateRequest(LocalDate.of(2027, 1, 4), LocalDate.of(2027, 11, 30),
+				LocalDate.of(2027, 3, 2), LocalDate.of(2027, 6, 30), "  우수 서평자: 상장\r\n완주자: 인증서  ");
+		assertThat(service.update(1L, 2L, req).awardText()).isEqualTo("우수 서평자: 상장\n완주자: 인증서");
+		assertThat(r.getAwardText()).isEqualTo("우수 서평자: 상장\n완주자: 인증서");
+
+		RoundUpdateRequest blank = new RoundUpdateRequest(LocalDate.of(2027, 1, 4), LocalDate.of(2027, 11, 30),
+				LocalDate.of(2027, 3, 2), LocalDate.of(2027, 6, 30), "   ");
+		service.update(1L, 2L, blank);
+		assertThat(r.getAwardText()).isNull();
+	}
+
+	@Test
+	@DisplayName("시상 안내 문자 규칙: 줄바꿈·탭은 허용, < > 와 다른 제어문자는 거부")
+	void awardTextPattern() {
+		java.util.regex.Pattern p = java.util.regex.Pattern.compile(com.dobong.dobong.round.dto.AwardText.ALLOWED);
+		assertThat(p.matcher("우수 서평자(17명): 3만 원\n완주자\r\n\t인증서").matches()).isTrue();
+		assertThat(p.matcher("<script>").matches()).isFalse();
+		assertThat(p.matcher("a\u0000b").matches()).isFalse();
 	}
 }

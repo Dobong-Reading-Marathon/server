@@ -46,6 +46,10 @@ public class Round {
 	@Column(name = "apply_end")
 	private LocalDate applyEnd;
 
+	// 시상 안내 글 (F-0204). 비어 있을 수 있음
+	@Column(name = "award_text", length = 1000)
+	private String awardText;
+
 	public static Round create(int year, int roundNo, LocalDate startDate, LocalDate endDate,
 			LocalDate applyStart, LocalDate applyEnd) {
 		Round round = new Round();
@@ -64,6 +68,11 @@ public class Round {
 		this.endDate = endDate;
 		this.applyStart = applyStart;
 		this.applyEnd = applyEnd;
+	}
+
+	// 시상 안내 수정 (F-0204). 정리(공백·줄바꿈)는 서비스에서
+	public void updateAwardText(String awardText) {
+		this.awardText = awardText;
 	}
 
 	// 운영 종료일이 지났는지. 끝난 회차는 관리자도 수정 불가

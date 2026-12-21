@@ -72,6 +72,7 @@ class AdminRoundIntegrationTest {
 				[{"name":" 풀코스 ","targetPages":0,"targetBooks":140,"targetReviews":30},
 				 {"name":"걷기코스","family":false,"targetPages":0,"targetBooks":20,"targetReviews":5}]"""));
 		assertThat(created.statusCode()).isEqualTo(201);
+		assertThat(jdbc.queryForObject("SELECT award_text FROM rounds WHERE year = ?", String.class, YEAR)).isNull();
 		assertThat(created.body()).contains("\"year\":2090").contains("\"roundNo\":1")
 				.contains("\"applyStart\":\"2090-03-02\"").contains("\"name\":\"풀코스\"")
 				.contains("\"targetPages\":0");
@@ -174,9 +175,19 @@ class AdminRoundIntegrationTest {
 		assertThat(last.body()).contains("LAST_COURSE");
 
 		HttpResponse<String> period = send("PUT", "/api/admin/rounds/" + roundId, token, """
-				{"startDate":"2090-01-04","endDate":"2090-11-30","applyStart":"2090-03-02","applyEnd":"2090-07-31"}""");
+				{"startDate":"2090-01-04","endDate":"2090-11-30","applyStart":"2090-03-02","applyEnd":"2090-07-31",
+				 "awardText":" 우수 서평자: 상장\\r\\n완주자: 인증서 "}""");
 		assertThat(period.statusCode()).isEqualTo(200);
-		assertThat(period.body()).contains("\"applyEnd\":\"2090-07-31\"").contains("\"year\":2090");
+		assertThat(period.body()).contains("\"applyEnd\":\"2090-07-31\"").contains("\"year\":2090")
+				.contains("\"awardText\":\"우수 서평자: 상장\\n완주자: 인증서\"");
+		assertThat(jdbc.queryForObject("SELECT award_text FROM rounds WHERE id = ?", String.class, roundId))
+				.isEqualTo("우수 서평자: 상장\n완주자: 인증서");
+		HttpResponse<String> html = send("PUT", "/api/admin/rounds/" + roundId, token, """
+				{"startDate":"2090-01-04","endDate":"2090-11-30","applyStart":"2090-03-02","applyEnd":"2090-07-31",
+				 "awardText":"<b>상장</b>"}""");
+		assertThat(html.statusCode()).isEqualTo(400);
+		assertThat(jdbc.queryForObject("SELECT award_text FROM rounds WHERE id = ?", String.class, roundId))
+				.isEqualTo("우수 서평자: 상장\n완주자: 인증서");
 		assertThat(send("PUT", "/api/admin/rounds/" + roundId, token, """
 				{"startDate":"2090-01-04","endDate":"2090-11-30","applyStart":"2090-03-02","applyEnd":"2090-12-31"}""")
 				.body()).contains("INVALID_DATES");
