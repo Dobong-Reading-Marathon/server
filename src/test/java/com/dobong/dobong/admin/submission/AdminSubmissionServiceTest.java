@@ -18,6 +18,7 @@ class AdminSubmissionServiceTest {
         assertTrue(service.isValidStatus("SUBMITTED"));
         assertTrue(service.isValidStatus("APPROVED"));
         assertTrue(service.isValidStatus("REVISION_REQUESTED"));
+        assertFalse(service.isValidStatus("SAVED"));
         assertFalse(service.isValidStatus("DRAFT"));
         assertFalse(service.isValidStatus("abc"));
     }

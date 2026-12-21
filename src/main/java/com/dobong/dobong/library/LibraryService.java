@@ -93,8 +93,8 @@ public class LibraryService {
         if (logs.stream().anyMatch(log -> log.getStatus() == ReadingLog.ReadingLogStatus.REVISION_REQUESTED)) {
             return LibraryStatus.REVISION_REQUESTED;
         }
-        // 임시저장 기록이 하나라도 있으면 "임시저장" (제출해야 함)
-        if (logs.stream().anyMatch(log -> log.getStatus() == ReadingLog.ReadingLogStatus.DRAFT)) {
+        // 서평 500자 이상인데 제출하지 않은 저장 기록이 있으면 "임시저장" (제출해야 함)
+        if (logs.stream().anyMatch(log -> log.getStatus() == ReadingLog.ReadingLogStatus.SAVED && log.hasReviewForApproval())) {
             return LibraryStatus.DRAFT;
         }
         // 심사 대기 기록이 하나라도 있으면 "심사 대기" (사서 확인 중)

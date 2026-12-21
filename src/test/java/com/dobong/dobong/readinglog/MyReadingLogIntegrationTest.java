@@ -75,7 +75,7 @@ class MyReadingLogIntegrationTest {
 				INSERT INTO reading_logs (enrollment_book_id, start_page, end_page, read_date, quote, review, status, librarian_comment)
 				VALUES (?, 121, 200, '2027-03-05', '좋은 문장', '책😀 좋다', 'REVISION_REQUESTED', '서평을 더 써 주세요') RETURNING id""",
 				Long.class, enrollmentBook);
-		long earlier = jdbc.queryForObject("INSERT INTO reading_logs (enrollment_book_id, start_page, end_page, read_date, status) VALUES (?, 1, 120, '2027-03-02', 'DRAFT') RETURNING id",
+		long earlier = jdbc.queryForObject("INSERT INTO reading_logs (enrollment_book_id, start_page, end_page, read_date, status) VALUES (?, 1, 120, '2027-03-02', 'SAVED') RETURNING id",
 				Long.class, enrollmentBook);
 
 		HttpResponse<String> mine = get("/api/me/reading-logs?roundId=" + roundId, token);

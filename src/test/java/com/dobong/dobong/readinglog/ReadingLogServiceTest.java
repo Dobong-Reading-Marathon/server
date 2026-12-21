@@ -115,7 +115,7 @@ class ReadingLogServiceTest {
     }
 
     @Test
-    @DisplayName("정상 요청이면 저장하고 DRAFT 상태로 응답")
+    @DisplayName("정상 요청이면 저장하고 SAVED 상태로 응답")
     void validRequest_savesAndReturnsDraft() {
         // given: 내 도서이고, 전체 쪽수가 100쪽인 도서
         EnrollmentBook enrollmentBook = mock(EnrollmentBook.class);
@@ -136,17 +136,17 @@ class ReadingLogServiceTest {
         // when
         ReadingLogResponse response = readingLogService.create(1L, request);
 
-        // then: 값이 그대로 담기고 상태는 DRAFT
+        // then: 값이 그대로 담기고 상태는 SAVED
         assertEquals(1L, response.enrollmentBookId());
         assertEquals(1, response.startPage());
         assertEquals(30, response.endPage());
         assertEquals("좋은 문장", response.quote());
         assertEquals("재미있었다", response.review());
-        assertEquals(ReadingLog.ReadingLogStatus.DRAFT, response.status());
+        assertEquals(ReadingLog.ReadingLogStatus.SAVED, response.status());
         verify(readingLogRepository).save(any(ReadingLog.class));
     }
     @Test
-    @DisplayName("서평 없이 임시저장해도 DRAFT 상태로 응답")
+    @DisplayName("서평 없이 저장해도 SAVED 상태로 응답")
     void noReview_savesAsDraft() {
         // given: 내 도서이고, 전체 쪽수가 100쪽인 도서
         EnrollmentBook enrollmentBook = mock(EnrollmentBook.class);
@@ -167,20 +167,20 @@ class ReadingLogServiceTest {
         // when
         ReadingLogResponse response = readingLogService.create(1L, request);
 
-        // then: 글귀와 서평은 비어 있어도 저장되고 상태는 DRAFT
+        // then: 글귀와 서평은 비어 있어도 저장되고 상태는 SAVED
         assertEquals(1L, response.enrollmentBookId());
         assertEquals(1, response.startPage());
         assertEquals(30, response.endPage());
         assertNull(response.quote());
         assertNull(response.review());
-        assertEquals(ReadingLog.ReadingLogStatus.DRAFT, response.status());
+        assertEquals(ReadingLog.ReadingLogStatus.SAVED, response.status());
         verify(readingLogRepository).save(any(ReadingLog.class));
     }
 
     @Test
-    @DisplayName("DRAFT 상태의 서평을 수정하면 저장된다")
+    @DisplayName("SAVED 상태의 서평을 수정하면 저장된다")
     void updateReview_draft_success() {
-        // given: 내 기록이고 상태가 DRAFT
+        // given: 내 기록이고 상태가 SAVED
         EnrollmentBook enrollmentBook = mock(EnrollmentBook.class);
         when(enrollmentBook.getEnrollmentId()).thenReturn(10L);
         ReadingLog log = new ReadingLog(enrollmentBook, 1, 10, LocalDate.now(), null, null);
@@ -196,7 +196,7 @@ class ReadingLogServiceTest {
         assertEquals("재미있었다", response.review());
         assertEquals(5, response.charCount());
         assertEquals(false, response.meetsMinLength());
-        assertEquals(ReadingLog.ReadingLogStatus.DRAFT, response.status());
+        assertEquals(ReadingLog.ReadingLogStatus.SAVED, response.status());
     }
     @Test
     @DisplayName("REVISION_REQUESTED 상태에서도 서평을 수정할 수 있다")
@@ -288,11 +288,11 @@ class ReadingLogServiceTest {
         assertEquals("READING_LOG_NOT_EDITABLE", e.getCode());
         assertEquals("기존 서평", log.getReview());
     }
-    // 정상 제출: 서평 500자 이상인 DRAFT 기록 여러 건을 제출하면 SUBMITTED로 바뀌고 제출 일시가 채워지는지 확인
+    // 정상 제출: 서평 500자 이상인 저장 기록 여러 건을 제출하면 SUBMITTED로 바뀌고 제출 일시가 채워지는지 확인
     @Test
-    @DisplayName("서평 500자 이상인 DRAFT 기록을 일괄 제출하면 SUBMITTED로 바뀌고 제출 일시가 채워진다")
+    @DisplayName("서평 500자 이상인 저장 기록을 일괄 제출하면 SUBMITTED로 바뀌고 제출 일시가 채워진다")
     void submit_drafts_success() {
-        // given: 내 기록 2건, 둘 다 DRAFT, 서평 500자
+        // given: 내 기록 2건, 둘 다 SAVED, 서평 500자
         EnrollmentBook enrollmentBook = mock(EnrollmentBook.class);
         when(enrollmentBook.getEnrollmentId()).thenReturn(10L);
         ReadingLog log1 = new ReadingLog(enrollmentBook, 1, 10, LocalDate.now(), null, REVIEW_500);
@@ -313,12 +313,11 @@ class ReadingLogServiceTest {
         assertNotNull(log1.getSubmittedAt());
         assertNotNull(log2.getSubmittedAt());
         assertEquals(List.of(1L, 2L), response.submittedIds());
-        assertEquals(List.of(), response.savedIds());
     }
 
     @Test
-    @DisplayName("서평이 없거나 500자 미만이면 심사 없이 SAVED가 되고, 제출 일시는 비워 둔다")
-    void submit_shortReview_saved() {
+    @DisplayName("서평이 없거나 500자 미만인 기록이 섞이면 400이고 아무것도 제출되지 않는다")
+    void submit_shortReview_throws() {
         // given: 서평 없는 기록, 499자 기록, 500자 기록
         EnrollmentBook enrollmentBook = mock(EnrollmentBook.class);
         when(enrollmentBook.getEnrollmentId()).thenReturn(10L);
@@ -332,17 +331,39 @@ class ReadingLogServiceTest {
         when(enrollmentRepository.existsByIdAndUserId(10L, 1L)).thenReturn(true);
 
         // when
-        ReadingLogSubmitResponse response = readingLogService.submit(1L, new ReadingLogSubmitRequest(List.of(1L, 2L, 3L)));
+        ApiException e = assertThrows(ApiException.class,
+                () -> readingLogService.submit(1L, new ReadingLogSubmitRequest(List.of(1L, 2L, 3L))));
 
-        // then: 500자 미만은 저장, 500자는 심사 대기
-        assertEquals(ReadingLog.ReadingLogStatus.SAVED, noReview.getStatus());
-        assertEquals(ReadingLog.ReadingLogStatus.SAVED, shortReview.getStatus());
-        assertEquals(ReadingLog.ReadingLogStatus.SUBMITTED, fullReview.getStatus());
-        assertNull(noReview.getSubmittedAt());
-        assertNull(shortReview.getSubmittedAt());
-        assertNotNull(fullReview.getSubmittedAt());
-        assertEquals(List.of(3L), response.submittedIds());
-        assertEquals(List.of(1L, 2L), response.savedIds());
+        // then: 400, 500자 기록도 제출되지 않고 모두 저장 상태로 남음
+        assertEquals(HttpStatus.BAD_REQUEST, e.getStatus());
+        assertEquals("REVIEW_TOO_SHORT", e.getCode());
+        for (ReadingLog log : List.of(noReview, shortReview, fullReview)) {
+            assertEquals(ReadingLog.ReadingLogStatus.SAVED, log.getStatus());
+            assertNull(log.getSubmittedAt());
+        }
+    }
+
+    @Test
+    @DisplayName("보완요청 기록은 서평을 고쳐도 보완요청으로 남고, 500자 이상이면 다시 제출할 수 있다")
+    void revisionRequested_keepsStatusUntilResubmitted() {
+        EnrollmentBook enrollmentBook = mock(EnrollmentBook.class);
+        when(enrollmentBook.getEnrollmentId()).thenReturn(10L);
+        ReadingLog log = new ReadingLog(enrollmentBook, 1, 10, LocalDate.now(), null, "짧은 서평");
+        ReflectionTestUtils.setField(log, "id", 1L);
+        ReflectionTestUtils.setField(log, "status", ReadingLog.ReadingLogStatus.REVISION_REQUESTED);
+        ReflectionTestUtils.setField(log, "librarianComment", "줄거리를 더 써 주세요");
+        when(readingLogRepository.findById(1L)).thenReturn(Optional.of(log));
+        when(readingLogRepository.findAllById(List.of(1L))).thenReturn(List.of(log));
+        when(enrollmentRepository.existsByIdAndUserId(10L, 1L)).thenReturn(true);
+
+        // 고쳐서 저장만 하면 상태와 사서 코멘트가 그대로
+        readingLogService.updateReview(1L, 1L, new ReviewUpdateRequest(REVIEW_500));
+        assertEquals(ReadingLog.ReadingLogStatus.REVISION_REQUESTED, log.getStatus());
+        assertEquals("줄거리를 더 써 주세요", log.getLibrarianComment());
+
+        // 다시 제출하면 심사 대기
+        readingLogService.submit(1L, new ReadingLogSubmitRequest(List.of(1L)));
+        assertEquals(ReadingLog.ReadingLogStatus.SUBMITTED, log.getStatus());
     }
 
     @Test
@@ -357,14 +378,13 @@ class ReadingLogServiceTest {
     }
 
     @Test
-    @DisplayName("저장(SAVED) 기록은 고칠 수 있고, 서평을 500자로 고쳐 다시 제출하면 심사 대기가 된다")
+    @DisplayName("저장(SAVED) 기록은 고칠 수 있고, 서평을 500자로 고쳐 제출하면 심사 대기가 된다")
     void saved_canBeEditedAndResubmitted() {
         // given: 서평 없이 저장된 내 기록
         EnrollmentBook enrollmentBook = mock(EnrollmentBook.class);
         when(enrollmentBook.getEnrollmentId()).thenReturn(10L);
         ReadingLog log = new ReadingLog(enrollmentBook, 1, 10, LocalDate.now(), null, null);
         ReflectionTestUtils.setField(log, "id", 1L);
-        ReflectionTestUtils.setField(log, "status", ReadingLog.ReadingLogStatus.SAVED);
         when(readingLogRepository.findById(1L)).thenReturn(Optional.of(log));
         when(readingLogRepository.findAllById(List.of(1L))).thenReturn(List.of(log));
         when(enrollmentRepository.existsByIdAndUserId(10L, 1L)).thenReturn(true);
@@ -397,7 +417,7 @@ class ReadingLogServiceTest {
         // then: 404 + 코드 확인, 있던 1번 기록도 제출되지 않음
         assertEquals(HttpStatus.NOT_FOUND, e.getStatus());
         assertEquals("READING_LOG_NOT_FOUND", e.getCode());
-        assertEquals(ReadingLog.ReadingLogStatus.DRAFT, log1.getStatus());
+        assertEquals(ReadingLog.ReadingLogStatus.SAVED, log1.getStatus());
         assertNull(log1.getSubmittedAt());
     }
     // 남의 기록이 섞이면 404를 던지고, 내 기록도 제출하지 않는지 확인
@@ -427,14 +447,14 @@ class ReadingLogServiceTest {
         // then: 없는 기록과 같은 404, 내 기록(1번)도 제출되지 않음
         assertEquals(HttpStatus.NOT_FOUND, e.getStatus());
         assertEquals("READING_LOG_NOT_FOUND", e.getCode());
-        assertEquals(ReadingLog.ReadingLogStatus.DRAFT, myLog.getStatus());
+        assertEquals(ReadingLog.ReadingLogStatus.SAVED, myLog.getStatus());
         assertNull(myLog.getSubmittedAt());
     }
     // 이미 제출된 기록이 섞이면 409를 던지고, 제출 가능한 기록도 제출하지 않는지 확인 (전체 취소)
     @Test
     @DisplayName("이미 제출된 기록이 섞여 있으면 409이고 아무것도 제출되지 않는다")
     void submit_alreadySubmitted_throws() {
-        // given: 둘 다 내 기록, 1번은 DRAFT, 2번은 이미 SUBMITTED
+        // given: 둘 다 내 기록, 1번은 SAVED, 2번은 이미 SUBMITTED
         EnrollmentBook enrollmentBook = mock(EnrollmentBook.class);
         when(enrollmentBook.getEnrollmentId()).thenReturn(10L);
         ReadingLog draftLog = new ReadingLog(enrollmentBook, 1, 10, LocalDate.now(), null, null);
@@ -452,17 +472,17 @@ class ReadingLogServiceTest {
         ApiException e = assertThrows(ApiException.class,
                 () -> readingLogService.submit(1L, request));
 
-        // then: 409 + 코드 확인, DRAFT였던 1번 기록도 제출되지 않음
+        // then: 409 + 코드 확인, 저장 상태였던 1번 기록도 제출되지 않음
         assertEquals(HttpStatus.CONFLICT, e.getStatus());
         assertEquals("READING_LOG_NOT_SUBMITTABLE", e.getCode());
-        assertEquals(ReadingLog.ReadingLogStatus.DRAFT, draftLog.getStatus());
+        assertEquals(ReadingLog.ReadingLogStatus.SAVED, draftLog.getStatus());
         assertNull(draftLog.getSubmittedAt());
     }
 
     @Test
-    @DisplayName("작성중(DRAFT) 기록은 삭제할 수 있다")
-    void delete_draft_success() {
-        ReadingLog log = myLog(ReadingLog.ReadingLogStatus.DRAFT);
+    @DisplayName("저장(SAVED) 기록은 삭제할 수 있다")
+    void delete_saved_success() {
+        ReadingLog log = myLog(ReadingLog.ReadingLogStatus.SAVED);
 
         readingLogService.delete(1L, 1L);
 
@@ -470,10 +490,9 @@ class ReadingLogServiceTest {
     }
 
     @Test
-    @DisplayName("한 번 제출한 기록(저장, 심사 대기, 승인, 보완요청)은 삭제할 수 없다 (409)")
+    @DisplayName("제출한 기록(심사 대기, 승인, 보완요청)은 삭제할 수 없다 (409)")
     void delete_submitted_throws() {
         for (ReadingLog.ReadingLogStatus status : List.of(
-                ReadingLog.ReadingLogStatus.SAVED,
                 ReadingLog.ReadingLogStatus.SUBMITTED,
                 ReadingLog.ReadingLogStatus.APPROVED,
                 ReadingLog.ReadingLogStatus.REVISION_REQUESTED)) {

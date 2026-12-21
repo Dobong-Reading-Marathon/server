@@ -15,7 +15,7 @@ public record MyReadingLogsResponse(long enrollmentId, long roundId, List<Item> 
 	 * @param publisher        출판사. 없으면 null
 	 * @param publishYear      출간 연도. 없으면 null
 	 * @param libraryOwned     도봉도서관 소장도서이면 true
-	 * @param status           DRAFT / SUBMITTED / APPROVED / REVISION_REQUESTED / SAVED
+	 * @param status           SAVED / SUBMITTED / APPROVED / REVISION_REQUESTED
 	 * @param quote            마음에 드는 글귀. 없으면 null
 	 * @param review           서평 본문. 없으면 null
 	 * @param reviewLength     서평 글자 수 (공백·줄바꿈 포함, 이모지 1자). 서평이 없으면 0

@@ -55,9 +55,9 @@ class ParticipantDetailServiceTest {
 		addLog(owned, 151, 300, IN_PERIOD.plusDays(1), null, "SUBMITTED");
 
 		partial = addBook("둘째 책", 200, true);
-		addLog(partial, 1, 120, IN_PERIOD, null, "DRAFT");
-		addLog(partial, 100, 150, IN_PERIOD, null, "DRAFT");
-		addLog(partial, 151, 200, LocalDate.of(2026, 12, 31), null, "DRAFT"); // 회차 기간 밖
+		addLog(partial, 1, 120, IN_PERIOD, null, "SAVED");
+		addLog(partial, 100, 150, IN_PERIOD, null, "SAVED");
+		addLog(partial, 151, 200, LocalDate.of(2026, 12, 31), null, "SAVED"); // 회차 기간 밖
 
 		notOwned = addBook("셋째 책", 100, false);
 		addLog(notOwned, 1, 100, IN_PERIOD, REVIEW_500, "APPROVED");

@@ -84,10 +84,10 @@ class NotificationIntegrationTest {
 	@Test
 	@DisplayName("심사 대기가 아닌 기록은 승인·보완요청이 안 되고(409), 알림도 생기지 않는다")
 	void invalidStateCreatesNoNotification() {
-		long draftId = addLog("DRAFT");
+		long savedId = addLog("SAVED");
 
-		assertThat(adminSubmissionService.approve(draftId, adminId)).isEqualTo(Result.INVALID_STATE);
-		assertThat(adminSubmissionService.requestRevision(draftId, adminId, "사유")).isEqualTo(Result.INVALID_STATE);
+		assertThat(adminSubmissionService.approve(savedId, adminId)).isEqualTo(Result.INVALID_STATE);
+		assertThat(adminSubmissionService.requestRevision(savedId, adminId, "사유")).isEqualTo(Result.INVALID_STATE);
 
 		assertThat(countNotifications(userId)).isZero();
 	}

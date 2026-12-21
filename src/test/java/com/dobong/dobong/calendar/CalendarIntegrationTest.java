@@ -70,7 +70,7 @@ class CalendarIntegrationTest {
 		long bookId = jdbc.queryForObject("INSERT INTO books (title, author, total_pages) VALUES ('달력시험책', '저자', 300) RETURNING id", Long.class);
 		long enrollmentBook = jdbc.queryForObject("INSERT INTO enrollment_books (enrollment_id, book_id, is_library_owned) VALUES (?, ?, true) RETURNING id",
 				Long.class, enrollment, bookId);
-		jdbc.update("INSERT INTO reading_logs (enrollment_book_id, start_page, end_page, read_date, status) VALUES (?, 1, 120, '2027-03-02', 'DRAFT')", enrollmentBook);
+		jdbc.update("INSERT INTO reading_logs (enrollment_book_id, start_page, end_page, read_date, status) VALUES (?, 1, 120, '2027-03-02', 'SAVED')", enrollmentBook);
 
 		String base = "/api/me/calendar?roundId=" + roundId;
 		HttpResponse<String> mine = get(base + "&year=2027&month=3", token);

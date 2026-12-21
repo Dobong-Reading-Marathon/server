@@ -10,7 +10,7 @@ import java.time.OffsetDateTime;
 
 /**
  * 독서기록 (reading_logs). 내서재 도서 한 권에 읽은 쪽 범위(시작~끝 쪽, 읽은 날짜)를 기록한다.
- * 한 도서에 여러 기록 가능, 글귀·서평은 선택. 생성 시 상태는 DRAFT. (F-0401)
+ * 한 도서에 여러 기록 가능, 글귀·서평은 선택. 생성 시 상태는 SAVED(저장). (F-0401)
  */
 
 @Entity
@@ -71,14 +71,13 @@ public class ReadingLog {
     public static final int MIN_REVIEW_LENGTH = 500;
 
     // 기록 상태
-    // 작성중 -> 제출: 서평 500자 이상이면 SUBMITTED(심사) -> APPROVED / REVISION_REQUESTED
-    //               서평 500자 미만이면 SAVED(저장). 심사 없이 끝난 기록이고, 고쳐서 다시 제출할 수 있다
+    // 저장 -> 제출(서평 500자 이상만): SUBMITTED(심사) -> APPROVED / REVISION_REQUESTED
+    // 작성중(DRAFT)은 V20에서 저장으로 합쳤다. 제출하지 않은 기록은 모두 SAVED다
     public enum ReadingLogStatus {
-        DRAFT,               // 작성중
         SUBMITTED,           // 제출 (심사 대기)
         APPROVED,            // 승인
-        REVISION_REQUESTED,  // 수정 요청
-        SAVED                // 저장 (서평 500자 미만으로 제출, 심사 안 함)
+        REVISION_REQUESTED,  // 보완요청
+        SAVED                // 저장 (제출 전. 쪽수에 반영되고 고치거나 지울 수 있음)
     }
 
     public ReadingLog(EnrollmentBook enrollmentBook, Integer startPage,Integer endPage,
@@ -90,7 +89,7 @@ public class ReadingLog {
         this.quote = quote;
         this.review = review;
 
-        this.status = ReadingLogStatus.DRAFT;
+        this.status = ReadingLogStatus.SAVED;
     }
 
     // 서평 수정
@@ -108,21 +107,20 @@ public class ReadingLog {
         this.review = review;
     }
 
-    // 기록을 수정할 수 있는 상태 (작성중, 보완요청, 저장)
+    // 기록을 수정할 수 있는 상태 (저장, 보완요청)
+    // 보완요청 기록은 고쳐도 상태가 그대로다. 사서 코멘트가 남는다
     public boolean isEditable(){
-        return status == ReadingLogStatus.DRAFT
-                || status == ReadingLogStatus.REVISION_REQUESTED
-                || status == ReadingLogStatus.SAVED;
+        return status == ReadingLogStatus.SAVED
+                || status == ReadingLogStatus.REVISION_REQUESTED;
     }
 
-    // 기록을 삭제할 수 있는 상태 (작성중만)
-    // 한 번 제출한 기록(저장, 심사 대기, 승인, 보완요청)은 제출 이력이 남도록 지우지 않는다.
+    // 기록을 삭제할 수 있는 상태 (저장만)
+    // 제출한 기록(심사 대기, 승인, 보완요청)은 심사 이력이 남도록 지우지 않는다.
     public boolean isDeletable(){
-        return status == ReadingLogStatus.DRAFT;
+        return status == ReadingLogStatus.SAVED;
     }
 
-    // 제출할 수 있는 상태인가 (작성중, 보완요청, 저장)
-    // 저장 기록은 서평을 500자 이상으로 고친 뒤 다시 제출해서 심사를 받을 수 있다.
+    // 제출할 수 있는 상태인가 (저장, 보완요청). 서평 길이는 따로 본다 (hasReviewForApproval)
     public boolean isSubmittable(){
         return isEditable();
     }
@@ -132,16 +130,10 @@ public class ReadingLog {
         return review != null && review.codePointCount(0, review.length()) >= MIN_REVIEW_LENGTH;
     }
 
-    // 제출 처리: 서평이 500자 이상이면 심사 대기, 아니면 심사 없이 저장
-    // 저장은 심사 제출이 아니므로 제출 일시를 남기지 않는다.
+    // 제출 처리: 심사 대기로 바꾼다. 서평 500자 이상인지는 서비스가 먼저 확인한다
     public void submit(OffsetDateTime submittedAt){
-        if (hasReviewForApproval()) {
-            this.status = ReadingLogStatus.SUBMITTED;
-            this.submittedAt = submittedAt;
-        } else {
-            this.status = ReadingLogStatus.SAVED;
-            this.submittedAt = null;
-        }
+        this.status = ReadingLogStatus.SUBMITTED;
+        this.submittedAt = submittedAt;
     }
 
 }

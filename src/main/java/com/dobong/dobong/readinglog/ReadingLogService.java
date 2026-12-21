@@ -120,7 +120,13 @@ public class ReadingLogService {
                 throw ApiException.conflict("READING_LOG_NOT_SUBMITTABLE","제출할 수 없는 상태의 기록이 있습니다");
             }
         }
-        // 5) 제출 처리하고 응답
+        // 5) 서평이 500자 이상인지 확인 (500자 미만 기록은 제출하지 않고 저장으로 둔다)
+        for (ReadingLog readingLog : readingLogs){
+            if( ! readingLog.hasReviewForApproval()){
+                throw ApiException.badRequest("REVIEW_TOO_SHORT","서평이 500자 이상인 기록만 제출할 수 있습니다.");
+            }
+        }
+        // 6) 제출 처리하고 응답
         // 제출 시각은 한 번만 만든다 (모든 기록에 같은 시각)
         OffsetDateTime now = OffsetDateTime.now();
 
@@ -128,17 +134,11 @@ public class ReadingLogService {
             readingLog.submit(now);
         }
 
-        // 심사로 간 기록과 저장으로 끝난 기록을 나눠서 알려 준다
         List<Long> submittedIds = readingLogs.stream()
-                .filter(readingLog -> readingLog.getStatus() == ReadingLog.ReadingLogStatus.SUBMITTED)
-                .map(ReadingLog::getId)
-                .toList();
-        List<Long> savedIds = readingLogs.stream()
-                .filter(readingLog -> readingLog.getStatus() == ReadingLog.ReadingLogStatus.SAVED)
                 .map(ReadingLog::getId)
                 .toList();
 
-        return new ReadingLogSubmitResponse(submittedIds, savedIds);
+        return new ReadingLogSubmitResponse(submittedIds);
 
     }
     // 독서 기록 수정 ( F-0406 )
