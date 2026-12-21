@@ -32,6 +32,7 @@ public record CalendarResponse(
 	}
 
 	/**
+	 * @param coverUrl 책 표지 주소. 표지가 없는 책은 null
 	 * @param status  SAVED / SUBMITTED / APPROVED / REVISION_REQUESTED
 	 * @param counted 누적 집계의 공통 조건을 만족해 집계에 들어가면 true
 	 */
@@ -39,6 +40,7 @@ public record CalendarResponse(
 			long readingLogId,
 			long enrollmentBookId,
 			String bookTitle,
+			String coverUrl,
 			int startPage,
 			int endPage,
 			String status,

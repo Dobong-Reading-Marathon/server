@@ -11,6 +11,7 @@ import java.util.List;
 public record RecentLogsResponse(long enrollmentId, List<RecentLog> logs) {
 
 	/**
+	 * @param coverUrl     책 표지 주소. 표지가 없는 책은 null
 	 * @param status       SAVED / SUBMITTED / APPROVED / REVISION_REQUESTED
 	 * @param quote        마음에 드는 글귀. 없으면 null
 	 * @param reviewLength 서평 글자 수 (공백·줄바꿈 포함, 이모지 1자). 서평이 없으면 0
@@ -20,6 +21,7 @@ public record RecentLogsResponse(long enrollmentId, List<RecentLog> logs) {
 			long readingLogId,
 			long enrollmentBookId,
 			String bookTitle,
+			String coverUrl,
 			int startPage,
 			int endPage,
 			LocalDate readDate,

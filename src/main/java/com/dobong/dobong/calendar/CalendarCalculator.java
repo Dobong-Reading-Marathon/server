@@ -61,7 +61,7 @@ final class CalendarCalculator {
 	}
 
 	private static Log toLog(CalendarLogRow row) {
-		return new Log(row.readingLogId(), row.enrollmentBookId(), row.bookTitle(),
+		return new Log(row.readingLogId(), row.enrollmentBookId(), row.bookTitle(), row.coverUrl(),
 				row.startPage(), row.endPage(), row.status(), row.counted());
 	}
 }

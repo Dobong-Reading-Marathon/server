@@ -26,6 +26,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 class CalendarIntegrationTest {
 
 	private static final Pattern TOKEN = Pattern.compile("\"token\"\\s*:\\s*\"([^\"]+)\"");
+	private static final String COVER_URL = "https://example.com/covers/calendar.jpg";
 
 	@Value("${local.server.port}")
 	private int port;
@@ -67,10 +68,16 @@ class CalendarIntegrationTest {
 				Long.class, roundId);
 		long enrollment = jdbc.queryForObject("INSERT INTO enrollments (user_id, round_id, course_id) SELECT id, ?, ? FROM users WHERE phone = ? RETURNING id",
 				Long.class, roundId, courseId, phone);
-		long bookId = jdbc.queryForObject("INSERT INTO books (title, author, total_pages) VALUES ('달력시험책', '저자', 300) RETURNING id", Long.class);
+		long bookId = jdbc.queryForObject("INSERT INTO books (title, author, total_pages, cover_url) VALUES ('달력시험책', '저자', 300, ?) RETURNING id",
+				Long.class, COVER_URL);
 		long enrollmentBook = jdbc.queryForObject("INSERT INTO enrollment_books (enrollment_id, book_id, is_library_owned) VALUES (?, ?, true) RETURNING id",
 				Long.class, enrollment, bookId);
 		jdbc.update("INSERT INTO reading_logs (enrollment_book_id, start_page, end_page, read_date, status) VALUES (?, 1, 120, '2027-03-02', 'SAVED')", enrollmentBook);
+		// 표지 없는 책. 소장도서가 아니라 집계에는 안 들어가고, 기록만 달력에 나온다
+		long noCoverBookId = jdbc.queryForObject("INSERT INTO books (title, author, total_pages) VALUES ('달력시험책', '저자', 200) RETURNING id", Long.class);
+		long noCoverEnrollmentBook = jdbc.queryForObject("INSERT INTO enrollment_books (enrollment_id, book_id, is_library_owned) VALUES (?, ?, false) RETURNING id",
+				Long.class, enrollment, noCoverBookId);
+		jdbc.update("INSERT INTO reading_logs (enrollment_book_id, start_page, end_page, read_date, status) VALUES (?, 1, 10, '2027-03-02', 'SAVED')", noCoverEnrollmentBook);
 
 		String base = "/api/me/calendar?roundId=" + roundId;
 		HttpResponse<String> mine = get(base + "&year=2027&month=3", token);
@@ -80,6 +87,8 @@ class CalendarIntegrationTest {
 				.contains("\"summary\":{\"readDays\":1,\"books\":1,\"pages\":120}")
 				.contains("\"date\":\"2027-03-02\"")
 				.contains("\"bookTitle\":\"달력시험책\"")
+				.contains("\"coverUrl\":\"" + COVER_URL + "\"")
+				.contains("\"coverUrl\":null")
 				.contains("\"counted\":true");
 
 		HttpResponse<String> others = get(base + "&year=2027&month=3", otherToken);
