@@ -10,7 +10,8 @@ import java.util.Optional;
 /**
  * 도서 등록 로직 (F-0301).
  * 책 정보(books)는 한 권당 한 번만 저장하고, 참가자별 정보는 내서재(enrollment_books)에 저장한다.
- * 아동도서 여부는 책 정보에 함께 저장하고, 대출 권수는 소장도서만 센다.
+ * 아동도서 여부는 책 정보에 함께 저장한다.
+ * 도서관 소장 여부는 따로 받지 않고, 등록번호가 있으면 소장 도서로 저장한다.
  */
 
 @Service
@@ -57,21 +58,19 @@ public class BookService {
         if (enrollmentBookRepository.existsByEnrollmentIdAndBookId(request.enrollmentId(), book.getId())) {
             throw ApiException.conflict("BOOK_ALREADY_REGISTERED", "이미 내서재에 등록한 도서입니다.");
         }
-        // 3) 내 서재 저장
+        // 3) 내 서재 저장 : 등록번호가 있으면 도서관 소장 도서로 저장 (공백 정리는 요청 DTO에서 끝남)
+        String registrationNo = request.registrationNo();
+        boolean libraryOwned = registrationNo != null && !registrationNo.isBlank();
+
         EnrollmentBook saved = enrollmentBookRepository.save(new EnrollmentBook(
                 request.enrollmentId(),
                 book,
-                Boolean.TRUE.equals(request.libraryOwned()),
-                request.registrationNo(),
+                libraryOwned,
+                registrationNo,
                 request.loanDate(),
                 request.returnDate()
         ));
         // 4) 응답 돌려주기 : Entity를 그대로 내보내지 않고,응답 상자로 바꿈
         return EnrollmentBookResponse.from(saved);
     }
-    //대출 권수 : 도서관 소장 도서만 셈
-    @Transactional(readOnly = true)
-    public long countLoanBooks(Long enrollmentId){
-        return enrollmentBookRepository.countByEnrollmentIdAndLibraryOwnedTrue(enrollmentId);
-    }
-}
+}

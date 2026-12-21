@@ -29,7 +29,7 @@ import org.springframework.transaction.annotation.Transactional;
  * - 서버를 켤 때마다 시연 참가자의 기록을 지우고 새로 넣는다. 다른 회원의 데이터는 건드리지 않는다
  *
  * 기록은 현재 회차(F-0201 규칙)에 넣는다. 오늘이 운영 기간 안이면 오늘까지의 최근 35일, 아니면 운영 시작일부터 35일에 흩어 넣는다.
- * 소장도서가 아닌 책, 전체 쪽수를 넘는 기록처럼 집계에 들어가지 않는 기록(counted = false)도 함께 넣는다.
+ * 소장도서가 아닌 책(등록번호 없음), 전체 쪽수를 넘는 기록처럼 집계에 들어가지 않는 기록(counted = false)도 함께 넣는다.
  *
  * 관리자 화면(참가자 목록, 사용자별 기록 조회, 명단 다운로드)용으로 다른 참가자 12명도 넣는다 ({@link #PARTICIPANTS}).
  * 코스와 완주 상태(진행 중, 완주 승인 대기, 완주)가 골고루 나오게 했다. 비밀번호는 시연 참가자와 같다.
@@ -52,7 +52,7 @@ public class DemoDataLoader implements ApplicationRunner {
 	private static final String REVIEW_LONG = "이 책을 읽으며 오래 생각했다. ".repeat(30);
 	private static final String REVIEW_SHORT = "짧은 감상입니다. 500자가 안 됩니다.";
 
-	/** 책: 제목, 저자, 전체 쪽수, 소장도서 여부 */
+	/** 책: 제목, 저자, 전체 쪽수, 소장도서 여부 (소장도서이면 저장할 때 등록번호를 붙인다) */
 	private record DemoBook(String title, String author, int totalPages, boolean libraryOwned) {
 	}
 
@@ -331,13 +331,18 @@ public class DemoDataLoader implements ApplicationRunner {
 				  AND NOT EXISTS (SELECT 1 FROM enrollment_books eb WHERE eb.book_id = b.id)""", DEMO_PUBLISHER);
 	}
 
+	/**
+	 * 책을 만들고 내서재에 넣는다. 소장도서이면 시연용 등록번호(DEMO-책번호)를 붙이고, 아니면 등록번호 없이 넣는다
+	 */
 	private long addBook(long enrollmentId, DemoBook book) {
 		long bookId = jdbcTemplate.queryForObject(
 				"INSERT INTO books (title, author, publisher, total_pages) VALUES (?, ?, ?, ?) RETURNING id",
 				Long.class, book.title(), book.author(), DEMO_PUBLISHER, book.totalPages());
-		return jdbcTemplate.queryForObject(
-				"INSERT INTO enrollment_books (enrollment_id, book_id, is_library_owned) VALUES (?, ?, ?) RETURNING id",
-				Long.class, enrollmentId, bookId, book.libraryOwned());
+		String registrationNo = book.libraryOwned() ? "DEMO-%06d".formatted(bookId) : null;
+		return jdbcTemplate.queryForObject("""
+				INSERT INTO enrollment_books (enrollment_id, book_id, is_library_owned, registration_no)
+				VALUES (?, ?, ?, ?) RETURNING id""",
+				Long.class, enrollmentId, bookId, book.libraryOwned(), registrationNo);
 	}
 
 	/** 운영 기간 안의 35일에 날짜를 고르게 나눈다. 오늘이 운영 기간 안이면 오늘까지, 아니면 운영 시작일부터 */

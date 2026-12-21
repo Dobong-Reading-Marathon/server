@@ -20,6 +20,8 @@ import static org.mockito.Mockito.when;
 
 public class BookServiceTest {
     private static final Long USER_ID = 7L;
+    /** 서비스 테스트는 검증을 거치지 않으니, 등록번호는 항상 정상값을 넣는다 */
+    private static final String REG_NO = "EM0000001";
 
     private BookRepository bookRepository;
     private EnrollmentBookRepository enrollmentBookRepository;
@@ -46,7 +48,7 @@ public class BookServiceTest {
         BookRegisterRequest request = new BookRegisterRequest(
                 1L ,"어린왕자","생택쥐페리",100,
                 null,null,null,
-                null,null,null,null,
+                REG_NO,null,null,
                 null,null);
 
         EnrollmentBookResponse response = bookService.register(USER_ID, request);
@@ -60,7 +62,7 @@ public class BookServiceTest {
         BookRegisterRequest request = new BookRegisterRequest(
                 1L ,"어린왕자","생택쥐페리",100,
                 null,null,null,
-                null,null,null,null,
+                REG_NO,null,null,
                 true,null);
 
         EnrollmentBookResponse response = bookService.register(USER_ID, request);
@@ -74,7 +76,7 @@ public class BookServiceTest {
         BookRegisterRequest request = new BookRegisterRequest(
                 1L ,"어린왕자","생택쥐페리",100,
                 null,null,null,
-                null,null,null,null,
+                REG_NO,null,null,
                 null,null);
 
         EnrollmentBookResponse response = bookService.register(USER_ID, request);
@@ -85,6 +87,23 @@ public class BookServiceTest {
     }
 
     @Test
+    @DisplayName("등록번호를 저장하고, 등록번호가 있으니 도서관 소장 도서로 저장한다")
+    void registerSavesRegistrationNoAsLibraryOwned(){
+        BookRegisterRequest request = new BookRegisterRequest(
+                1L ,"어린왕자","생택쥐페리",100,
+                null,null,null,
+                REG_NO,null,null,
+                null,null);
+
+        bookService.register(USER_ID, request);
+
+        org.mockito.ArgumentCaptor<EnrollmentBook> captor = org.mockito.ArgumentCaptor.forClass(EnrollmentBook.class);
+        verify(enrollmentBookRepository).save(captor.capture());
+        assertThat(captor.getValue().getRegistrationNo()).isEqualTo(REG_NO);
+        assertThat(captor.getValue().isLibraryOwned()).isTrue();
+    }
+
+    @Test
     @DisplayName("남의 참가 신청이면 404 ENROLLMENT_NOT_FOUND이고 아무것도 저장하지 않는다")
     void registerFailsForOthersEnrollment(){
         // enrollmentId 2는 다른 사용자의 것 : USER_ID 기준으로는 존재하지 않음
@@ -92,7 +111,7 @@ public class BookServiceTest {
         BookRegisterRequest request = new BookRegisterRequest(
                 2L ,"어린왕자","생택쥐페리",100,
                 "9788937460470",null,null,
-                null,null,null,null,
+                REG_NO,null,null,
                 null,null);
 
         assertThatThrownBy(() -> bookService.register(USER_ID, request))
@@ -111,7 +130,7 @@ public class BookServiceTest {
         BookRegisterRequest request = new BookRegisterRequest(
                 999L ,"어린왕자","생택쥐페리",100,
                 null,null,null,
-                null,null,null,null,
+                REG_NO,null,null,
                 null,null);
 
         assertThatThrownBy(() -> bookService.register(USER_ID, request))
@@ -122,16 +141,6 @@ public class BookServiceTest {
 
         verify(bookRepository, never()).save(any(Book.class));
         verify(enrollmentBookRepository, never()).save(any(EnrollmentBook.class));
-    }
-
-    @Test
-    @DisplayName("대출 권수는 레포지토리가 센 소장도서 수를 그대로 돌려준다")
-    void countLoanBooksReturnsRepositoryCount(){
-        when(enrollmentBookRepository.countByEnrollmentIdAndLibraryOwnedTrue(1L)).thenReturn(2L);
-
-        long count = bookService.countLoanBooks(1L);
-
-        assertThat(count).isEqualTo(2L);
     }
 
     @Test
@@ -183,7 +192,7 @@ public class BookServiceTest {
     private BookRegisterRequest withCover(String isbn, String coverUrl){
         return new BookRegisterRequest(1L,"어린왕자","생택쥐페리",100,
                 isbn,null,null,
-                null,null,null,null,
+                REG_NO,null,null,
                 null,coverUrl);
     }
 }
