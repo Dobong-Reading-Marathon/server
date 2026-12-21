@@ -17,7 +17,7 @@ class CalendarCalculatorTest {
 	private static long nextId = 1;
 
 	private static CalendarLogRow log(long bookId, int start, int end, LocalDate date, boolean counted) {
-		return new CalendarLogRow(nextId++, bookId, "책" + bookId, start, end, date, "SUBMITTED", counted);
+		return new CalendarLogRow(nextId++, bookId, "책" + bookId, null, start, end, date, "SUBMITTED", counted);
 	}
 
 	@Test

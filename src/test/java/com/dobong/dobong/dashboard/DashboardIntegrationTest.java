@@ -27,6 +27,7 @@ class DashboardIntegrationTest {
 
 	private static final Pattern TOKEN = Pattern.compile("\"token\"\\s*:\\s*\"([^\"]+)\"");
 	private static final String BOOK_TITLE = "대시보드시험책";
+	private static final String COVER_URL = "https://example.com/covers/dashboard.jpg";
 
 	@Value("${local.server.port}")
 	private int port;
@@ -68,10 +69,16 @@ class DashboardIntegrationTest {
 				Long.class, roundId);
 		long enrollment = jdbc.queryForObject("INSERT INTO enrollments (user_id, round_id, course_id) SELECT id, ?, ? FROM users WHERE phone = ? RETURNING id",
 				Long.class, roundId, courseId, phone);
-		long bookId = jdbc.queryForObject("INSERT INTO books (title, author, total_pages) VALUES (?, '저자', 300) RETURNING id", Long.class, BOOK_TITLE);
+		long bookId = jdbc.queryForObject("INSERT INTO books (title, author, total_pages, cover_url) VALUES (?, '저자', 300, ?) RETURNING id",
+				Long.class, BOOK_TITLE, COVER_URL);
 		long enrollmentBook = jdbc.queryForObject("INSERT INTO enrollment_books (enrollment_id, book_id, is_library_owned) VALUES (?, ?, true) RETURNING id",
 				Long.class, enrollment, bookId);
 		jdbc.update("INSERT INTO reading_logs (enrollment_book_id, start_page, end_page, read_date, quote) VALUES (?, 1, 120, '2027-03-02', '첫 문장')", enrollmentBook);
+		// 표지 없는 책
+		long noCoverBookId = jdbc.queryForObject("INSERT INTO books (title, author, total_pages) VALUES (?, '저자', 200) RETURNING id", Long.class, BOOK_TITLE);
+		long noCoverEnrollmentBook = jdbc.queryForObject("INSERT INTO enrollment_books (enrollment_id, book_id, is_library_owned) VALUES (?, ?, true) RETURNING id",
+				Long.class, enrollment, noCoverBookId);
+		jdbc.update("INSERT INTO reading_logs (enrollment_book_id, start_page, end_page, read_date) VALUES (?, 1, 10, '2027-03-01')", noCoverEnrollmentBook);
 
 		String path = "/api/enrollments/" + enrollment + "/recent-logs";
 		HttpResponse<String> mine = get(path, token);
@@ -79,6 +86,8 @@ class DashboardIntegrationTest {
 		assertThat(mine.body())
 				.contains("\"enrollmentId\":" + enrollment)
 				.contains("\"bookTitle\":\"" + BOOK_TITLE + "\"")
+				.contains("\"coverUrl\":\"" + COVER_URL + "\"")
+				.contains("\"coverUrl\":null")
 				.contains("\"readDate\":\"2027-03-02\"")
 				.contains("\"quote\":\"첫 문장\"")
 				.contains("\"reviewLength\":0")
