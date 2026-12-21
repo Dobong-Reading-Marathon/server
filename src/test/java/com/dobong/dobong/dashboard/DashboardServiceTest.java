@@ -93,7 +93,7 @@ class DashboardServiceTest {
 		assertThat(older.readDate()).isEqualTo(LocalDate.of(2027, 5, 1));
 		assertThat(older.startPage()).isEqualTo(1);
 		assertThat(older.endPage()).isEqualTo(50);
-		assertThat(older.status()).isEqualTo("DRAFT");
+		assertThat(older.status()).isEqualTo("SAVED");
 		assertThat(older.quote()).isEqualTo("별은 우리 안에 있다");
 		assertThat(older.reviewLength()).isEqualTo(512);
 		assertThat(older.counted()).isTrue();

@@ -25,8 +25,8 @@ class AdminSubmissionRepositoryTest {
 	private JdbcTemplate jdbcTemplate;
 
 	@Test
-	@DisplayName("작성중(DRAFT)과 저장(SAVED) 기록은 접수함에 나오지 않는다")
-	void excludesDraftAndSaved() {
+	@DisplayName("저장(SAVED) 기록은 접수함에 나오지 않는다")
+	void excludesSaved() {
 		// 다른 테스트나 시연용 데이터와 겹치지 않는 연도
 		long roundId = insert("INSERT INTO rounds (round_no, year, start_date, end_date) VALUES (1, 2993, '2027-01-05', '2027-11-30') RETURNING id");
 		long courseId = insert("INSERT INTO courses (round_id, name, target_pages, target_reviews, target_books) VALUES (?, '시험코스', 500, 1, 3) RETURNING id", roundId);
@@ -35,7 +35,6 @@ class AdminSubmissionRepositoryTest {
 		long bookId = insert("INSERT INTO books (title, author, total_pages) VALUES ('접수함 시험 책', '저자', 300) RETURNING id");
 		long enrollmentBookId = insert("INSERT INTO enrollment_books (enrollment_id, book_id, is_library_owned) VALUES (?, ?, true) RETURNING id", enrollmentId, bookId);
 
-		long draft = addLog(enrollmentBookId, "DRAFT");
 		long saved = addLog(enrollmentBookId, "SAVED");
 		long submitted = addLog(enrollmentBookId, "SUBMITTED");
 		long approved = addLog(enrollmentBookId, "APPROVED");
@@ -46,11 +45,11 @@ class AdminSubmissionRepositoryTest {
 				.toList();
 
 		assertThat(ids).containsExactlyInAnyOrder(submitted, approved, revision);
-		assertThat(ids).doesNotContain(draft, saved);
+		assertThat(ids).doesNotContain(saved);
 	}
 
 	@Test
-	@DisplayName("상세 조회는 서평 본문과 글자 수를 주고, 작성중·저장 기록은 돌려주지 않는다")
+	@DisplayName("상세 조회는 서평 본문과 글자 수를 주고, 저장 기록은 돌려주지 않는다")
 	void detailHasReviewAndLength() {
 		long roundId = insert("INSERT INTO rounds (round_no, year, start_date, end_date) VALUES (1, 2992, '2027-01-05', '2027-11-30') RETURNING id");
 		long courseId = insert("INSERT INTO courses (round_id, name, target_pages, target_reviews, target_books) VALUES (?, '시험코스', 500, 1, 3) RETURNING id", roundId);

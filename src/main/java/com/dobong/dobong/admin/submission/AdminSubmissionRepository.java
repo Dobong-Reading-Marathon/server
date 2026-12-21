@@ -76,7 +76,7 @@ public interface AdminSubmissionRepository extends Repository<ReadingLog, Long> 
             JOIN enrollments e       ON e.id = eb.enrollment_id
             JOIN users u             ON u.id = e.user_id
             JOIN books b             ON b.id = eb.book_id
-            WHERE rl.status NOT IN ('DRAFT', 'SAVED') -- 작성중, 저장(심사 안 함)은 접수함에 넣지 않는다
+            WHERE rl.status <> 'SAVED' -- 제출하지 않은 저장 기록은 접수함에 넣지 않는다
               AND (CAST(:status AS varchar) IS NULL OR rl.status = CAST(:status AS varchar))
               AND (CAST(:keyword AS varchar) IS NULL
                    OR u.name LIKE CAST(:keyword AS varchar)
@@ -112,7 +112,7 @@ public interface AdminSubmissionRepository extends Repository<ReadingLog, Long> 
             JOIN users u             ON u.id = e.user_id
             JOIN books b             ON b.id = eb.book_id
             WHERE rl.id = :id
-              AND rl.status NOT IN ('DRAFT', 'SAVED')
+              AND rl.status <> 'SAVED'
             """, nativeQuery = true)
     Optional<DetailRow> findDetail(@Param("id") Long id);
 

@@ -45,7 +45,7 @@ class ReadingProgressServiceTest {
 	void pagesFromAllLogsReviewsOnlyApproved() {
 		long enrollment = enroll("01000000001");
 		long book = addBook(enrollment, 300, true);
-		addLog(book, 1, 100, IN_PERIOD, null, "DRAFT");
+		addLog(book, 1, 100, IN_PERIOD, null, "SAVED");
 		addLog(book, 101, 200, IN_PERIOD, REVIEW_500, "SUBMITTED");
 		addLog(book, 201, 300, IN_PERIOD, null, "APPROVED");
 
