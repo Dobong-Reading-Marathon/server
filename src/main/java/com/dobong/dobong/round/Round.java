@@ -14,7 +14,7 @@ import lombok.NoArgsConstructor;
 /**
  * 회차 (rounds 테이블)
  *
- * V6 마이그레이션(2027 회차)과 관리자 새 회차 만들기(F-0806)로 만들어짐. 수정 기능은 없음
+ * V6 마이그레이션(2027 회차)과 관리자 새 회차 만들기(F-0806)로 만들어짐. 기간은 관리자가 수정 가능 (11/17 미팅)
  */
 @Entity
 @Table(name = "rounds")
@@ -56,6 +56,19 @@ public class Round {
 		round.applyStart = applyStart;
 		round.applyEnd = applyEnd;
 		return round;
+	}
+
+	// 관리자 기간 수정 (F-0806). 연도·회차 번호는 바꾸지 않음. 날짜 검사는 서비스에서
+	public void updatePeriod(LocalDate startDate, LocalDate endDate, LocalDate applyStart, LocalDate applyEnd) {
+		this.startDate = startDate;
+		this.endDate = endDate;
+		this.applyStart = applyStart;
+		this.applyEnd = applyEnd;
+	}
+
+	// 운영 종료일이 지났는지. 끝난 회차는 관리자도 수정 불가
+	public boolean isEnded(LocalDate today) {
+		return endDate.isBefore(today);
 	}
 
 	// 오늘 참가 신청을 받는지 (시작일·마감일 당일 포함)

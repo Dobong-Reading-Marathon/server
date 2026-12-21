@@ -11,8 +11,13 @@ import static org.mockito.Mockito.when;
 import com.dobong.dobong.common.ApiException;
 import com.dobong.dobong.round.dto.AdminRoundItem;
 import com.dobong.dobong.round.dto.CourseCreateRequest;
+import com.dobong.dobong.round.dto.CourseUpdateRequest;
+import com.dobong.dobong.round.dto.RoundPeriodRequest;
 import com.dobong.dobong.round.dto.RoundCreateRequest;
+import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.DisplayName;
@@ -24,7 +29,9 @@ class AdminRoundServiceTest {
 	private final RoundRepository roundRepository = mock(RoundRepository.class);
 	private final CourseRepository courseRepository = mock(CourseRepository.class);
 	private final RoundService roundService = mock(RoundService.class);
-	private final AdminRoundService service = new AdminRoundService(roundRepository, courseRepository, roundService);
+	// 오늘 = 2027-03-10 (한국)
+	private final AdminRoundService service = new AdminRoundService(roundRepository, courseRepository, roundService,
+			Clock.fixed(Instant.parse("2027-03-10T00:00:00Z"), ZoneId.of("Asia/Seoul")));
 
 	private static final List<CourseCreateRequest> COURSES = List.of(
 			new CourseCreateRequest("풀코스", false, 0, 140, 30),
@@ -90,5 +97,101 @@ class AdminRoundServiceTest {
 		assertThatThrownBy(() -> service.create(1L, req("2028-01-03", "2028-11-30", "2028-03-02", "2028-06-30", dup)))
 				.isInstanceOf(ApiException.class).hasMessageContaining("같은 이름의 코스");
 		verify(roundRepository, never()).saveAndFlush(any());
+	}
+
+	// ---- 기간·코스 수정 (11/17 미팅) ----
+
+	private static final CourseUpdateRequest FULL_UPDATE = new CourseUpdateRequest("풀코스", false, 0, 120, 25, 1);
+
+	private Course courseIn(Round round, long id, boolean family) {
+		Course c = Course.create(round, "풀코스", family, 0, 140, 30, 1);
+		ReflectionTestUtils.setField(c, "id", id);
+		when(courseRepository.findById(id)).thenReturn(Optional.of(c));
+		return c;
+	}
+
+	private Round lockedRound(long id, int year) {
+		Round r = round(id, year);
+		when(roundRepository.findByIdForUpdate(id)).thenReturn(Optional.of(r));
+		return r;
+	}
+
+	@Test
+	@DisplayName("끝난 회차는 기간 수정·코스 추가 409, 바꾸지 않음")
+	void endedRoundLocked() {
+		Round old = lockedRound(1L, 2026); // 2026-11-30 종료
+		RoundPeriodRequest period = new RoundPeriodRequest(LocalDate.of(2026, 1, 4), LocalDate.of(2026, 12, 31),
+				LocalDate.of(2026, 3, 2), LocalDate.of(2026, 6, 30));
+		assertThatThrownBy(() -> service.updatePeriod(1L, 1L, period)).hasMessageContaining("운영이 끝난 회차");
+		assertThatThrownBy(() -> service.addCourse(1L, 1L, COURSES.get(0))).hasMessageContaining("운영이 끝난 회차");
+		assertThat(old.getEndDate()).isEqualTo(LocalDate.of(2026, 11, 30));
+		verify(courseRepository, never()).saveAndFlush(any());
+	}
+
+	@Test
+	@DisplayName("기간 수정: 날짜 순서가 틀리면 INVALID_DATES, 바꾸지 않음")
+	void periodDates() {
+		Round r = lockedRound(2L, 2027);
+		RoundPeriodRequest bad = new RoundPeriodRequest(LocalDate.of(2027, 1, 4), LocalDate.of(2027, 11, 30),
+				LocalDate.of(2027, 3, 2), LocalDate.of(2027, 12, 1));
+		assertThatThrownBy(() -> service.updatePeriod(1L, 2L, bad)).hasMessageContaining("운영 종료일");
+		assertThat(r.getApplyEnd()).isNull();
+	}
+
+	@Test
+	@DisplayName("코스 추가: 같은 이름이면 400, 20개면 409")
+	void addCourseRules() {
+		lockedRound(2L, 2027);
+		when(courseRepository.existsByRoundIdAndName(2L, "풀코스")).thenReturn(true);
+		assertThatThrownBy(() -> service.addCourse(1L, 2L, new CourseCreateRequest(" 풀코스 ", false, 0, 1, 1)))
+				.hasMessageContaining("같은 이름의 코스");
+		when(courseRepository.countByRoundId(2L)).thenReturn(20L);
+		assertThatThrownBy(() -> service.addCourse(1L, 2L, COURSES.get(1))).hasMessageContaining("20개까지");
+		verify(courseRepository, never()).saveAndFlush(any());
+	}
+
+	@Test
+	@DisplayName("코스 수정: 신청자가 있으면 기준은 바뀌고, 가족 여부 변경은 409")
+	void updateCourseWithEnrollments() {
+		Round r = lockedRound(2L, 2027);
+		Course c = courseIn(r, 7L, false);
+		when(courseRepository.countEnrollments(7L)).thenReturn(3L);
+
+		assertThat(service.updateCourse(1L, 7L, FULL_UPDATE).enrollmentCount()).isEqualTo(3);
+		assertThat(c.getTargetBooks()).isEqualTo(120);
+
+		CourseUpdateRequest toFamily = new CourseUpdateRequest("풀코스", true, 0, 120, 25, 1);
+		assertThatThrownBy(() -> service.updateCourse(1L, 7L, toFamily)).hasMessageContaining("가족 코스 여부");
+		assertThat(c.isFamily()).isFalse();
+	}
+
+	@Test
+	@DisplayName("코스 수정: 신청자가 없으면 가족 여부도 바뀜")
+	void updateCourseFamilyWithoutEnrollments() {
+		Round r = lockedRound(2L, 2027);
+		Course c = courseIn(r, 7L, false);
+		service.updateCourse(1L, 7L, new CourseUpdateRequest("풀코스(가족)", true, 0, 120, 25, 2));
+		assertThat(c.isFamily()).isTrue();
+		assertThat(c.getName()).isEqualTo("풀코스(가족)");
+	}
+
+	@Test
+	@DisplayName("코스 삭제: 신청자·코스 변경 이력이 있거나 마지막 코스면 409, 지우지 않음")
+	void deleteCourseRules() {
+		Round r = lockedRound(2L, 2027);
+		courseIn(r, 7L, false);
+
+		when(courseRepository.countEnrollments(7L)).thenReturn(1L);
+		assertThatThrownBy(() -> service.deleteCourse(1L, 7L)).hasMessageContaining("삭제할 수 없습니다");
+
+		when(courseRepository.countEnrollments(7L)).thenReturn(0L);
+		when(courseRepository.countCourseChanges(7L)).thenReturn(1L);
+		assertThatThrownBy(() -> service.deleteCourse(1L, 7L)).hasMessageContaining("삭제할 수 없습니다");
+
+		when(courseRepository.countCourseChanges(7L)).thenReturn(0L);
+		when(courseRepository.countByRoundId(2L)).thenReturn(1L);
+		assertThatThrownBy(() -> service.deleteCourse(1L, 7L)).hasMessageContaining("1개 이상");
+
+		verify(courseRepository, never()).delete(any());
 	}
 }

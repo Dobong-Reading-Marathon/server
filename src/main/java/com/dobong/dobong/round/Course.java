@@ -64,6 +64,22 @@ public class Course {
 		return course;
 	}
 
+	// 관리자 수정 (F-0806). 회차는 바꾸지 않음. 가족 여부 제약은 서비스에서
+	public void update(String name, boolean family, int targetPages, int targetBooks, int targetReviews,
+			int sortOrder) {
+		this.name = name;
+		this.family = family;
+		this.targetPages = targetPages;
+		this.targetBooks = targetBooks;
+		this.targetReviews = targetReviews;
+		this.sortOrder = sortOrder;
+	}
+
+	// 기준 요약 (로그용): 쪽수/권수/서평
+	public String targetsText() {
+		return targetPages + "/" + targetBooks + "/" + targetReviews;
+	}
+
 	// 화면 표시용 거리. 1,000쪽 = 1km
 	public double distanceKm() {
 		return targetPages / 1000.0;
