@@ -7,7 +7,7 @@ import com.dobong.dobong.round.dto.AdminRoundItem;
 import com.dobong.dobong.round.dto.CourseCreateRequest;
 import com.dobong.dobong.round.dto.CourseUpdateRequest;
 import com.dobong.dobong.round.dto.RoundCreateRequest;
-import com.dobong.dobong.round.dto.RoundPeriodRequest;
+import com.dobong.dobong.round.dto.RoundUpdateRequest;
 import jakarta.validation.Valid;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
@@ -50,11 +50,11 @@ public class AdminRoundController {
 		return ResponseEntity.status(HttpStatus.CREATED).body(adminRoundService.create(admin.adminId(), request));
 	}
 
-	// 회차 기간 수정
+	// 회차 기간·시상 안내 수정
 	@PutMapping("/api/admin/rounds/{roundId}")
-	public AdminRoundDetail updatePeriod(@AuthenticationPrincipal AdminPrincipal admin, @PathVariable Long roundId,
-			@Valid @RequestBody RoundPeriodRequest request) {
-		return adminRoundService.updatePeriod(admin.adminId(), roundId, request);
+	public AdminRoundDetail update(@AuthenticationPrincipal AdminPrincipal admin, @PathVariable Long roundId,
+			@Valid @RequestBody RoundUpdateRequest request) {
+		return adminRoundService.update(admin.adminId(), roundId, request);
 	}
 
 	// 코스 추가

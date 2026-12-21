@@ -7,12 +7,14 @@ import com.dobong.dobong.round.dto.AdminRoundItem;
 import com.dobong.dobong.round.dto.CourseCreateRequest;
 import com.dobong.dobong.round.dto.CourseUpdateRequest;
 import com.dobong.dobong.round.dto.RoundCreateRequest;
-import com.dobong.dobong.round.dto.RoundPeriodRequest;
+import com.dobong.dobong.round.dto.AwardText;
+import com.dobong.dobong.round.dto.RoundUpdateRequest;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
@@ -28,7 +30,7 @@ import org.springframework.transaction.annotation.Transactional;
  * - 새 회차 만들기: 회차 + 코스 기준을 한 트랜잭션으로 저장. 하나라도 틀리면 아무것도 저장하지 않음
  * - 한 해에 회차 하나. 회차 번호는 1로 저장 (화면은 "2027 회차"처럼 연도만)
  * - 날짜: 운영 시작 ≤ 운영 종료, 신청 시작 ≤ 신청 마감, 신청 마감 ≤ 운영 종료 (DB도 V17에서 검사)
- * - 만든 회차의 기간 수정, 코스 추가·수정·삭제 (11/17 미팅 요청, 12/20 결정)
+ * - 만든 회차의 기간·시상 안내 수정, 코스 추가·수정·삭제 (11/17 미팅 요청 12/20 결정, 시상 안내는 F-0204 12/21 결정)
  *   - 끝난 회차(운영 종료일이 지남)는 수정 불가
  *   - 신청자가 있는 코스: 이름·기준·순서는 수정 가능, 가족 여부 변경·삭제는 불가
  *   - 코스 변경 이력에 남은 코스도 삭제 불가, 마지막 코스는 삭제 불가
@@ -73,6 +75,7 @@ public class AdminRoundService {
 
 		Round round = Round.create(req.year(), ROUND_NO, req.startDate(), req.endDate(), req.applyStart(),
 				req.applyEnd());
+		round.updateAwardText(AwardText.normalize(req.awardText()));
 		try {
 			roundRepository.saveAndFlush(round);
 		} catch (DataIntegrityViolationException e) {
@@ -92,16 +95,20 @@ public class AdminRoundService {
 		return toDetail(round);
 	}
 
-	// 기간 수정
+	// 기간·시상 안내 수정. 시상 안내를 비우면 지움
 	@Transactional
-	public AdminRoundDetail updatePeriod(Long adminId, Long roundId, RoundPeriodRequest req) {
+	public AdminRoundDetail update(Long adminId, Long roundId, RoundUpdateRequest req) {
 		Round round = lockOpenRound(roundId);
 		validateDates(req.startDate(), req.endDate(), req.applyStart(), req.applyEnd());
 
 		String before = period(round);
 		round.updatePeriod(req.startDate(), req.endDate(), req.applyStart(), req.applyEnd());
+		String awardText = AwardText.normalize(req.awardText());
+		boolean awardChanged = !Objects.equals(round.getAwardText(), awardText);
+		round.updateAwardText(awardText);
 		roundRepository.flush();
-		log.info("회차 기간 수정 adminId={} roundId={} {} -> {}", adminId, roundId, before, period(round));
+		log.info("회차 수정 adminId={} roundId={} {} -> {} awardTextChanged={}", adminId, roundId, before, period(round),
+				awardChanged);
 		return toDetail(round);
 	}
 
@@ -198,7 +205,7 @@ public class AdminRoundService {
 				.map(c -> AdminCourseItem.from(c, counts.getOrDefault(c.getId(), 0L)))
 				.toList();
 		return new AdminRoundDetail(r.getId(), r.getYear(), r.getRoundNo(), r.getStartDate(), r.getEndDate(),
-				r.getApplyStart(), r.getApplyEnd(), r.isApplyOpen(today), r.isEnded(today), courses);
+				r.getApplyStart(), r.getApplyEnd(), r.isApplyOpen(today), r.isEnded(today), r.getAwardText(), courses);
 	}
 
 	private static void validateDates(LocalDate start, LocalDate end, LocalDate applyStart, LocalDate applyEnd) {

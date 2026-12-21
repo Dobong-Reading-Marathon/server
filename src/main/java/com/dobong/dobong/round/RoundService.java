@@ -75,6 +75,6 @@ public class RoundService {
 				.map(CourseResponse::from)
 				.toList();
 		return new RoundResponse(r.getId(), r.getYear(), r.getRoundNo(), r.getStartDate(), r.getEndDate(),
-				r.getApplyStart(), r.getApplyEnd(), r.isApplyOpen(today), courses);
+				r.getApplyStart(), r.getApplyEnd(), r.isApplyOpen(today), r.getAwardText(), courses);
 	}
 }
