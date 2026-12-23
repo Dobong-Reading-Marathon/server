@@ -10,6 +10,7 @@ import com.dobong.dobong.progress.ReadingProgress;
 import com.dobong.dobong.progress.ReadingProgressService;
 import com.dobong.dobong.round.Round;
 import com.dobong.dobong.round.RoundRepository;
+import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.DisplayName;
@@ -112,6 +113,27 @@ class DemoDataLoaderTest {
 		// 막 신청해서 기록 없음
 		assertThat(byName.get("강수아").progress().readPages()).isZero();
 		assertThat(byName.get("이도윤").completion().status()).isEqualTo(CompletionStatus.IN_PROGRESS);
+	}
+
+	@Test
+	@DisplayName("가족 코스에 들어간 시연 참가자는 먼저 신청한 사람이 대표, 나머지는 구성원 (F-0203)")
+	void demoFamily() {
+		Round round = testRound();
+		jdbcTemplate.update("""
+				INSERT INTO courses (round_id, name, is_family, target_pages, target_reviews, target_books, sort_order)
+				VALUES (?, '가족코스', TRUE, 500, 2, 3, 2)""", round.getId());
+		loader.load(round);
+
+		List<Map<String, Object>> family = jdbcTemplate.queryForList("""
+				SELECT e.id, e.family_role, e.family_leader_enrollment_id FROM enrollments e
+				JOIN courses c ON c.id = e.course_id WHERE e.round_id = ? AND c.is_family ORDER BY e.id""", round.getId());
+		assertThat(family).hasSizeGreaterThan(1);
+		Object leaderId = family.get(0).get("id");
+		assertThat(family.get(0).get("family_role")).isEqualTo("LEADER");
+		assertThat(family.subList(1, family.size())).allSatisfy(row -> {
+			assertThat(row.get("family_role")).isEqualTo("MEMBER");
+			assertThat(row.get("family_leader_enrollment_id")).isEqualTo(leaderId);
+		});
 	}
 
 	/** 다른 테스트나 시연용 데이터와 겹치지 않는 연도. 운영 기간은 2027-01-05 ~ 2027-11-30 */

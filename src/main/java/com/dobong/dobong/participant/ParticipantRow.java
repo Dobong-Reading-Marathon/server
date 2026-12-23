@@ -13,6 +13,7 @@ import java.time.Instant;
  * @param verifiedLoanAt     관리자가 대출 권수를 확인한 시각. 확인한 값은 target에 있다. 확인 전에는 null
  * @param approvalNote       완주 승인 사유. 기준을 못 채웠는데 승인했을 때 적음. 없으면 null
  * @param enrolledAt         참가 신청 시각
+ * @param family             가족 풀코스 정보 (F-0203). 가족 코스가 아니면 null
  */
 public record ParticipantRow(
 		EnrollmentTarget target,
@@ -24,5 +25,6 @@ public record ParticipantRow(
 		Instant approvedAt,
 		Instant verifiedLoanAt,
 		String approvalNote,
-		Instant enrolledAt) {
+		Instant enrolledAt,
+		ParticipantFamily family) {
 }

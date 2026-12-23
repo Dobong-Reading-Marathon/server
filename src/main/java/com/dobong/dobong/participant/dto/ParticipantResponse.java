@@ -20,6 +20,7 @@ import java.time.Instant;
  * @param books          판정에 쓰는 대출 권수 / 코스 대출 권수. 판정에 씀
  * @param certificateNo  인증서 번호. 완주 승인 전에는 null
  * @param enrolledAt     참가 신청 시각
+ * @param family         가족 풀코스 정보 (F-0203). 가족 코스가 아니면 null. members는 목록에서 null
  */
 public record ParticipantResponse(
 		long enrollmentId,
@@ -34,7 +35,8 @@ public record ParticipantResponse(
 		double readKm,
 		int completedBooks,
 		String certificateNo,
-		Instant enrolledAt) {
+		Instant enrolledAt,
+		AdminFamilyInfo family) {
 
 	public static ParticipantResponse from(Participant participant) {
 		ParticipantRow row = participant.row();
@@ -53,6 +55,7 @@ public record ParticipantResponse(
 				participant.progress().readKm(),
 				participant.progress().completedBooks(),
 				row.certificateNo(),
-				row.enrolledAt());
+				row.enrolledAt(),
+				AdminFamilyInfo.of(row.family(), null));
 	}
 }

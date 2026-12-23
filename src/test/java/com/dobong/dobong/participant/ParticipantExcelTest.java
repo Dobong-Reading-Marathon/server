@@ -2,6 +2,7 @@ package com.dobong.dobong.participant;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.dobong.dobong.enrollment.FamilyRole;
 import com.dobong.dobong.progress.EnrollmentTarget;
 import com.dobong.dobong.progress.ReadingProgress;
 import java.io.ByteArrayInputStream;
@@ -26,18 +27,19 @@ class ParticipantExcelTest {
 	private static final int PHONE = 2;
 	private static final int LOAN_NO = 3;
 	private static final int COURSE = 4;
-	private static final int STATUS = 5;
-	private static final int READ_PAGES = 6;
-	private static final int TARGET_PAGES = 7;
-	private static final int PAGE_PERCENT = 8;
-	private static final int REVIEWS = 9;
-	private static final int EXPECTED_LOANS = 11;
-	private static final int KM = 13;
-	private static final int CERTIFICATE = 14;
-	private static final int APPROVED_AT = 15;
-	private static final int VERIFIED_LOANS = 16;
-	private static final int APPROVAL_NOTE = 17;
-	private static final int ENROLLED_AT = 18;
+	private static final int FAMILY = 5;
+	private static final int STATUS = 6;
+	private static final int READ_PAGES = 7;
+	private static final int TARGET_PAGES = 8;
+	private static final int PAGE_PERCENT = 9;
+	private static final int REVIEWS = 10;
+	private static final int EXPECTED_LOANS = 12;
+	private static final int KM = 14;
+	private static final int CERTIFICATE = 15;
+	private static final int APPROVED_AT = 16;
+	private static final int VERIFIED_LOANS = 17;
+	private static final int APPROVAL_NOTE = 18;
+	private static final int ENROLLED_AT = 19;
 
 	@Test
 	@DisplayName("머리글을 고정하고, 참가자를 한 줄씩 넣는다")
@@ -108,6 +110,30 @@ class ParticipantExcelTest {
 	}
 
 	@Test
+	@DisplayName("가족 열: 대표는 구성원 수, 구성원은 대표 이름, 대표가 탈퇴했으면 대표 없음, 가족 코스가 아니면 빈칸 (F-0203)")
+	void familyColumn() throws Exception {
+		Participant none = participant("홍길동", "01012345678", false, 0, 0);
+		Sheet sheet = read(ParticipantExcel.write(List.of(
+				withFamily(none, new ParticipantFamily(FamilyRole.LEADER, null, null, 2)),
+				withFamily(none, new ParticipantFamily(FamilyRole.MEMBER, 15L, "김대표", 0)),
+				withFamily(none, new ParticipantFamily(FamilyRole.MEMBER, null, null, 0)),
+				none)));
+
+		assertThat(sheet.getRow(0).getCell(FAMILY).getStringCellValue()).isEqualTo("가족");
+		assertThat(sheet.getRow(1).getCell(FAMILY).getStringCellValue()).isEqualTo("대표 (구성원 2명)");
+		assertThat(sheet.getRow(2).getCell(FAMILY).getStringCellValue()).isEqualTo("구성원 (대표: 김대표)");
+		assertThat(sheet.getRow(3).getCell(FAMILY).getStringCellValue()).isEqualTo("구성원 (대표 없음)");
+		assertThat(sheet.getRow(4).getCell(FAMILY).getCellType()).isEqualTo(CellType.BLANK);
+	}
+
+	private static Participant withFamily(Participant p, ParticipantFamily family) {
+		ParticipantRow r = p.row();
+		ParticipantRow row = new ParticipantRow(r.target(), r.userId(), r.name(), r.phone(), r.loanMemberNo(),
+				r.certificateNo(), r.approvedAt(), r.verifiedLoanAt(), r.approvalNote(), r.enrolledAt(), family);
+		return Participant.of(row, p.progress());
+	}
+
+	@Test
 	@DisplayName("참가자가 없으면 머리글만 있다")
 	void empty() throws Exception {
 		Sheet sheet = read(ParticipantExcel.write(List.of()));
@@ -134,7 +160,7 @@ class ParticipantExcelTest {
 				completed ? Instant.parse("2027-11-30T01:00:00Z") : null,
 				completed ? Instant.parse("2027-11-30T01:00:00Z") : null,
 				completed ? "오프라인 수첩 합산" : null,
-				Instant.parse("2027-02-01T15:30:00Z"));
+				Instant.parse("2027-02-01T15:30:00Z"), null);
 		return Participant.of(row, new ReadingProgress(15, readPages, 3, reviews));
 	}
 
