@@ -30,25 +30,42 @@ class RoundIntegrationTest {
 	private final HttpClient http = HttpClient.newHttpClient();
 
 	@Test
-	@DisplayName("로그인 없이 현재 회차 200. 로컬에서는 시연용 회차 덕분에 항상 신청 가능, 가족 코스 포함")
+	@DisplayName("로그인 없이 현재 회차 200. 로컬에서는 시연용 회차 덕분에 항상 신청 가능, 2027과 같은 코스 구성 (V22)")
 	void currentRound() throws Exception {
 		HttpResponse<String> res = send("GET");
 
 		assertThat(res.statusCode()).isEqualTo(200);
 		assertThat(res.body()).contains("\"applyOpen\":true")
-				.contains("걷기코스").contains("풀코스(가족)").contains("고수코스")
+				.contains("걷기코스(5km)").contains("풀코스(42km, 가족)")
 				.contains("\"family\":true")
-				.contains("\"distanceKm\":42.195");
+				.contains("\"targetPages\":0").contains("\"targetBooks\":140")
+				.doesNotContain("고수코스");
 	}
 
 	@Test
-	@DisplayName("2027 회차에 코스 6개가 들어가 있다 (V6 6개, V9 가족 코스 삭제, V11 복구)")
+	@DisplayName("2027 회차: 안내문대로 코스 5개, 쪽수 기준 없음 (V6, V11, V22)")
 	void seeded2027() {
-		List<String> names = jdbc.queryForList("""
-				SELECT c.name FROM courses c JOIN rounds r ON r.id = c.round_id
+		List<String> rows = jdbc.queryForList("""
+				SELECT c.name || '/' || c.target_pages || '/' || c.target_books || '/' || c.target_reviews || '/' || c.is_family
+				FROM courses c JOIN rounds r ON r.id = c.round_id
 				WHERE r.year = 2027 AND r.round_no = 1 ORDER BY c.sort_order""", String.class);
 
-		assertThat(names).containsExactly("걷기코스", "단축코스", "하프코스", "풀코스(개인)", "풀코스(가족)", "고수코스");
+		assertThat(rows).containsExactly(
+				"걷기코스(5km)/0/20/5/false",
+				"단축코스(10km)/0/40/10/false",
+				"하프코스(20km)/0/70/20/false",
+				"풀코스(42km, 개인)/0/140/30/false",
+				"풀코스(42km, 가족)/0/140/30/true");
+	}
+
+	@Test
+	@DisplayName("2027 회차 일정: 운영 01-04 ~ 11-30, 신청 03-02 ~ 06-30 (V22)")
+	void schedule2027() {
+		String period = jdbc.queryForObject("""
+				SELECT start_date || '~' || end_date || ' ' || apply_start || '~' || apply_end
+				FROM rounds WHERE year = 2027 AND round_no = 1""", String.class);
+
+		assertThat(period).isEqualTo("2027-01-04~2027-11-30 2027-03-02~2027-06-30");
 	}
 
 	@Test
