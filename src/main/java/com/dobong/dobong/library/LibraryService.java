@@ -67,7 +67,7 @@ public class LibraryService {
                             eb.getBook().getAuthor(),
                             totalPages,
                             readPages,
-                            readPages == totalPages,   // 완독
+                            PageRanges.isCompleted(readPages, totalPages), // 완독 (90% 이상)
                             eb.isLibraryOwned(),
                             eb.getBook().isChildren(),
                             resolveStatus(logs),       // 대표 상태
@@ -107,4 +107,4 @@ public class LibraryService {
         }
         return LibraryStatus.SAVED;
     }
-}
+}

@@ -11,6 +11,9 @@ import java.util.List;
  */
 public final class PageRanges {
 
+	// 완독 기준: 전체 쪽수의 90% 이상
+	private static final int COMPLETION_PERCENT = 90;
+
 	private PageRanges() {
 	}
 
@@ -37,5 +40,10 @@ public final class PageRanges {
 			}
 		}
 		return readPages + currentEnd - currentStart + 1;
+	}
+
+	// 책 한 권을 완독했는지 판정 (읽은 쪽수가 전체 쪽수의 90% 이상)
+	public static boolean isCompleted(int readPages, int totalPages) {
+		return readPages * 100 >= totalPages * COMPLETION_PERCENT;
 	}
 }
