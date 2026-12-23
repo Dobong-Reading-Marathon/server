@@ -7,6 +7,7 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.stream.IntStream;
 import lombok.extern.slf4j.Slf4j;
@@ -102,8 +103,8 @@ public class DemoDataLoader implements ApplicationRunner {
 			new DemoParticipant("정민준", "01099990005", 2, 45, 40, false, "LM-1005"),
 			new DemoParticipant("강수아", "01099990006", 2, 0, 0, false, "LM-1006"), // 막 신청해서 기록 없음
 			new DemoParticipant("조은우", "01099990007", 3, 20, 14, false, "LM-1007"),
-			new DemoParticipant("윤채원", "01099990008", 4, 15, 7, false, "LM-1008"),
-			new DemoParticipant("장예준", "01099990009", 5, 10, 5, false, "LM-1009"),
+			new DemoParticipant("윤채원", "01099990008", 4, 15, 7, false, "LM-1008"), // 가족 풀코스 대표
+			new DemoParticipant("장예준", "01099990009", 4, 10, 5, false, "LM-1009"), // 윤채원과 가족 풀코스 (구성원)
 			new DemoParticipant("임하은", "01099990010", 0, 105, 67, false, "LM-1010"), // 쪽수는 채웠지만 서평이 모자람 → 진행 중
 			new DemoParticipant("한서준", "01099990011", 1, 70, 60, false, "LM-1011"),
 			new DemoParticipant("오지민", "01099990012", 2, 50, 47, false, "LM-1012"));
@@ -198,6 +199,7 @@ public class DemoDataLoader implements ApplicationRunner {
 		for (int i = 0; i < PARTICIPANTS.size(); i++) {
 			loadParticipant(round, otherUserIds.get(i), PARTICIPANTS.get(i), i, courses);
 		}
+		linkDemoFamily(round, otherUserIds);
 
 		log.info("[시연 데이터] 다른 참가자 {}명도 넣었습니다. 아이디 {} ~ {}, 비밀번호는 같습니다.",
 				PARTICIPANTS.size(), participantLoginId(0), participantLoginId(PARTICIPANTS.size() - 1));
@@ -284,6 +286,28 @@ public class DemoDataLoader implements ApplicationRunner {
 					INSERT INTO reading_logs (enrollment_book_id, start_page, end_page, read_date, review, status)
 					VALUES (?, ?, ?, ?, ?, ?)""",
 					planned.enrollmentBookId(), planned.start(), planned.end(), dates.get(i), planned.review(), planned.status());
+		}
+	}
+
+	/** 가족 풀코스 시연 참가자: 먼저 신청한 사람이 대표, 나머지는 그 대표의 구성원 (F-0203) */
+	private void linkDemoFamily(Round round, List<Long> userIds) {
+		String placeholders = String.join(",", Collections.nCopies(userIds.size(), "?"));
+		List<Object> args = new ArrayList<>();
+		args.add(round.getId());
+		args.addAll(userIds);
+		List<Long> family = jdbcTemplate.queryForList("""
+				SELECT e.id FROM enrollments e JOIN courses c ON c.id = e.course_id
+				WHERE e.round_id = ? AND c.is_family AND e.user_id IN (%s) ORDER BY e.id""".formatted(placeholders),
+				Long.class, args.toArray());
+		if (family.isEmpty()) {
+			return;
+		}
+		long leaderId = family.get(0);
+		jdbcTemplate.update("UPDATE enrollments SET family_role = 'LEADER', family_leader_enrollment_id = NULL WHERE id = ?",
+				leaderId);
+		for (Long memberId : family.subList(1, family.size())) {
+			jdbcTemplate.update("UPDATE enrollments SET family_role = 'MEMBER', family_leader_enrollment_id = ? WHERE id = ?",
+					leaderId, memberId);
 		}
 	}
 

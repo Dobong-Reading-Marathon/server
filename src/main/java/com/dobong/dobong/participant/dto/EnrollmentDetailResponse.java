@@ -2,6 +2,7 @@ package com.dobong.dobong.participant.dto;
 
 import com.dobong.dobong.participant.EnrollmentBookRow;
 import com.dobong.dobong.participant.Participant;
+import com.dobong.dobong.participant.ParticipantRepository.FamilyMemberRow;
 import com.dobong.dobong.participant.ParticipantRow;
 import com.dobong.dobong.participant.ReadingLogDetailRow;
 import com.dobong.dobong.progress.BookProgress;
@@ -28,6 +29,7 @@ import java.util.stream.Collectors;
  * @param approvalNote      완주 승인 사유. 없으면 null
  * @param progress          누적 집계. 모양은 내 진행 현황(F-0601)과 같다
  * @param books             등록 순서. 집계에 들어가지 않는 책도 모두 넣는다
+ * @param family            가족 풀코스 정보 (F-0203). 가족 코스가 아니면 null. 대표면 구성원 목록 포함
  */
 public record EnrollmentDetailResponse(
 		long enrollmentId,
@@ -42,10 +44,11 @@ public record EnrollmentDetailResponse(
 		String approvalNote,
 		Instant enrolledAt,
 		ProgressInfo progress,
-		List<BookDetail> books) {
+		List<BookDetail> books,
+		AdminFamilyInfo family) {
 
 	public static EnrollmentDetailResponse of(Participant participant, List<EnrollmentBookRow> books,
-			Map<Long, BookProgress> bookProgress, List<ReadingLogDetailRow> logs) {
+			Map<Long, BookProgress> bookProgress, List<ReadingLogDetailRow> logs, List<FamilyMemberRow> familyMembers) {
 		ParticipantRow row = participant.row();
 		EnrollmentTarget target = row.target();
 		Completion completion = participant.completion();
@@ -74,7 +77,8 @@ public record EnrollmentDetailResponse(
 						.map(book -> BookDetail.of(book,
 								bookProgress.getOrDefault(book.enrollmentBookId(), BookProgress.empty(book.enrollmentBookId())),
 								logsByBook.getOrDefault(book.enrollmentBookId(), List.of())))
-						.toList());
+						.toList(),
+				AdminFamilyInfo.of(row.family(), familyMembers));
 	}
 
 	/**

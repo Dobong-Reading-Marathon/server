@@ -1,6 +1,9 @@
 package com.dobong.dobong.participant;
 
+import com.dobong.dobong.enrollment.FamilyRole;
 import com.dobong.dobong.progress.EnrollmentTargetRepository;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
@@ -31,11 +34,17 @@ public class ParticipantRepository {
 			       e.approved_at,
 			       e.verified_loan_at,
 			       e.approval_note,
-			       e.created_at AS enrolled_at
+			       e.created_at AS enrolled_at,
+			       e.family_role,
+			       e.family_leader_enrollment_id,
+			       lu.name AS family_leader_name,
+			       (SELECT count(*) FROM enrollments fm WHERE fm.family_leader_enrollment_id = e.id) AS family_member_count
 			FROM enrollments e
 			JOIN rounds r  ON r.id = e.round_id
 			JOIN courses c ON c.id = e.course_id
 			JOIN users u   ON u.id = e.user_id
+			LEFT JOIN enrollments le ON le.id = e.family_leader_enrollment_id
+			LEFT JOIN users lu       ON lu.id = le.user_id
 			""";
 
 	private static final String ORDER = " ORDER BY e.id";
@@ -53,7 +62,8 @@ public class ParticipantRepository {
 			toInstant(rs.getTimestamp("approved_at")),
 			toInstant(rs.getTimestamp("verified_loan_at")),
 			rs.getString("approval_note"),
-			rs.getTimestamp("enrolled_at").toInstant());
+			rs.getTimestamp("enrolled_at").toInstant(),
+			toFamily(rs));
 
 	private final NamedParameterJdbcTemplate jdbcTemplate;
 
@@ -89,6 +99,29 @@ public class ParticipantRepository {
 	public Optional<ParticipantRow> findById(long enrollmentId) {
 		return jdbcTemplate.query(SELECT + " WHERE e.id = :enrollmentId", Map.of("enrollmentId", enrollmentId), ROW_MAPPER)
 				.stream().findFirst();
+	}
+
+	/** 가족 대표에 연결된 구성원 (F-0203). 연결된 순서 */
+	public List<FamilyMemberRow> findFamilyMembers(long leaderEnrollmentId) {
+		return jdbcTemplate.query("""
+				SELECT e.id AS enrollment_id, u.name FROM enrollments e JOIN users u ON u.id = e.user_id
+				WHERE e.family_leader_enrollment_id = :leaderId ORDER BY e.id""",
+				Map.of("leaderId", leaderEnrollmentId),
+				(rs, rowNum) -> new FamilyMemberRow(rs.getLong("enrollment_id"), rs.getString("name")));
+	}
+
+	/** 가족 대표의 구성원 한 명 */
+	public record FamilyMemberRow(long enrollmentId, String name) {
+	}
+
+	private static ParticipantFamily toFamily(ResultSet rs) throws SQLException {
+		String role = rs.getString("family_role");
+		if (role == null) {
+			return null;
+		}
+		long leaderId = rs.getLong("family_leader_enrollment_id");
+		return new ParticipantFamily(FamilyRole.valueOf(role), rs.wasNull() ? null : leaderId,
+				rs.getString("family_leader_name"), rs.getInt("family_member_count"));
 	}
 
 	private static Instant toInstant(Timestamp timestamp) {

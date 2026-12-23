@@ -43,6 +43,7 @@ public final class ParticipantExcel {
 			new Column("전화번호", p -> formatPhone(p.row().phone())),
 			new Column("대출회원번호", p -> p.row().loanMemberNo()),
 			new Column("코스", p -> p.row().target().courseName()),
+			new Column("가족", p -> p.row().family() == null ? null : p.row().family().label()),
 			new Column("완주 상태", p -> label(p.completion().status())),
 			new Column("누적 쪽수", p -> p.completion().pages().current()),
 			new Column("완주 쪽수", p -> p.completion().pages().target()),

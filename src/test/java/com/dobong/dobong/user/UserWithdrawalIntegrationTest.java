@@ -170,7 +170,7 @@ class UserWithdrawalIntegrationTest {
 
 	private HttpResponse<String> signup() throws Exception {
 		return post("/api/auth/signup", null, """
-				{"loginId":"%s","name":"홍길동","phone":"%s","password":"%s","privacyAgreed":true,"consentFormVersion":2,"loanMemberNo":"D12345","adultConfirmed":true}"""
+				{"loginId":"%s","name":"홍길동","phone":"%s","password":"%s","privacyAgreed":true,"consentFormVersion":3,"loanMemberNo":"D12345","adultConfirmed":true}"""
 				.formatted(loginId, phone, PASSWORD));
 	}
 

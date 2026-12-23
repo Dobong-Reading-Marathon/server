@@ -22,19 +22,19 @@ public class EnrollmentController {
 
 	private final EnrollmentService enrollmentService;
 
-	// [F-0205] 회차 참가 신청. 로그인 필요
+	// [F-0205] 회차 참가 신청. 로그인 필요. 가족 풀코스는 대표/구성원 선택 (F-0203)
 	@PostMapping("/api/enrollments")
 	public ResponseEntity<EnrollmentResponse> enroll(@AuthenticationPrincipal AuthPrincipal principal,
 			@Valid @RequestBody EnrollRequest request) {
-		EnrollmentResponse body = enrollmentService.enroll(principal.userId(), request.courseId());
+		EnrollmentResponse body = enrollmentService.enroll(principal.userId(), request.courseId(), request.family());
 		return ResponseEntity.status(HttpStatus.CREATED).body(body);
 	}
 
-	// [F-0202] 코스 변경. 신청 기간에만, 기존 기록 유지
+	// [F-0202] 코스 변경. 신청 기간에만, 기존 기록 유지. 가족 역할·대표도 여기서 바꿈 (F-0203)
 	@PutMapping("/api/enrollments/{enrollmentId}/course")
 	public EnrollmentResponse changeCourse(@AuthenticationPrincipal AuthPrincipal principal,
 			@PathVariable Long enrollmentId, @Valid @RequestBody CourseChangeRequest request) {
-		return enrollmentService.changeCourse(principal.userId(), enrollmentId, request.courseId());
+		return enrollmentService.changeCourse(principal.userId(), enrollmentId, request.courseId(), request.family());
 	}
 
 	// [F-0205] 현재 회차의 내 참가. 신청 안 했으면 204 (본문 없음)

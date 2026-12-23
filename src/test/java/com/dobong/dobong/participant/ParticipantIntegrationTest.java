@@ -232,7 +232,7 @@ class ParticipantIntegrationTest {
 
 	private String signup(String phone) throws Exception {
 		return token(post("/api/auth/signup", """
-				{"loginId":"t%1$s","name":"홍길동","phone":"%s","password":"reading2027!","privacyAgreed":true,"consentFormVersion":2,"loanMemberNo":"D12345","adultConfirmed":true}""".formatted(phone)));
+				{"loginId":"t%1$s","name":"홍길동","phone":"%s","password":"reading2027!","privacyAgreed":true,"consentFormVersion":3,"loanMemberNo":"D12345","adultConfirmed":true}""".formatted(phone)));
 	}
 
 	private static String token(HttpResponse<String> response) {

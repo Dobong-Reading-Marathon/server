@@ -58,7 +58,8 @@ class PrivacyIntegrationTest {
 		assertThat(res.body()).contains("\"blocks\":[").contains("\"inEffect\"")
 				.contains("제1조 개인정보의 처리 목적").contains("제9조 개인정보 처리방침의 변경")
 				.contains("아래 제7조의 개인정보 열람청구").doesNotContain("제11조")
-				.contains("비밀번호, 대출자번호, 만 19세 이상 확인 여부 및 일시").doesNotContain("(선택항목) 대출자번호");
+				.contains("비밀번호, 대출자번호, 만 19세 이상 확인 여부 및 일시").doesNotContain("(선택항목) 대출자번호")
+				.contains("참가 회차 및 코스(가족 풀코스는 가족 대표자)");
 
 		HttpResponse<String> versions = get("/api/privacy-policy/versions", null);
 		assertThat(versions.statusCode()).isEqualTo(200);
@@ -68,16 +69,17 @@ class PrivacyIntegrationTest {
 	}
 
 	@Test
-	@DisplayName("로그인 없이 동의문 200: 2번, 절 4개, 대출자번호·성인 확인이 필수항목, 자리표시 문안 없음 (V23)")
+	@DisplayName("로그인 없이 동의문 200: 3번, 절 4개, 대출자번호·성인 확인이 필수항목, 가족 대표자, 자리표시 문안 없음 (V23, V24)")
 	void consentFormIsPublic() throws Exception {
 		HttpResponse<String> res = get("/api/consent-form", null);
 
 		assertThat(res.statusCode()).isEqualTo(200);
-		assertThat(res.body()).contains("\"version\":2")
+		assertThat(res.body()).contains("\"version\":3")
 				.contains("1. 수집·이용 목적").contains("2. 수집 항목").contains("3. 보유 및 이용 기간")
 				.contains("4. 동의를 거부할 권리와 불이익").contains("회원 탈퇴 시까지")
 				.contains("(필수항목) 성명, 휴대폰번호, 아이디, 비밀번호, 대출자번호, 만 19세 이상 확인 여부 및 일시")
 				.contains("(선택항목) 독서 독려 알림 수신 동의 여부 및 일시")
+				.contains("참가 회차 및 코스(가족 풀코스는 가족 대표자)")
 				.doesNotContain(PlaceholderPolicyGuard.PLACEHOLDER);
 	}
 

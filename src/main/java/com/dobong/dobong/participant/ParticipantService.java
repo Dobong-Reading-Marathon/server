@@ -1,6 +1,7 @@
 package com.dobong.dobong.participant;
 
 import com.dobong.dobong.common.ApiException;
+import com.dobong.dobong.enrollment.FamilyRole;
 import com.dobong.dobong.participant.dto.EnrollmentDetailResponse;
 import com.dobong.dobong.participant.dto.ParticipantPageResponse;
 import com.dobong.dobong.participant.dto.ParticipantResponse;
@@ -36,10 +37,15 @@ public class ParticipantService {
 		ParticipantRow row = participantRepository.findById(enrollmentId)
 				.orElseThrow(() -> ApiException.notFound("ENROLLMENT_NOT_FOUND", "참가 신청을 찾을 수 없습니다."));
 		Participant participant = Participant.of(row, readingProgressService.getProgress(enrollmentId));
+		// 대표면 구성원 목록 (30권 대출 대상 확인용, F-0203)
+		List<ParticipantRepository.FamilyMemberRow> familyMembers =
+				row.family() != null && row.family().role() == FamilyRole.LEADER
+						? participantRepository.findFamilyMembers(enrollmentId) : null;
 		return EnrollmentDetailResponse.of(participant,
 				enrollmentBookDetailRepository.findBooks(enrollmentId),
 				readingProgressService.getBookProgress(enrollmentId),
-				enrollmentBookDetailRepository.findLogs(enrollmentId));
+				enrollmentBookDetailRepository.findLogs(enrollmentId),
+				familyMembers);
 	}
 
 	/** 참가자 목록 한 페이지. page는 0부터 */
