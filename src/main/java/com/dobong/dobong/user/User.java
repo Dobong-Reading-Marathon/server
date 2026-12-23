@@ -51,9 +51,13 @@ public class User {
 	@Column(name = "privacy_agreed_version", nullable = false)
 	private Integer privacyAgreedVersion;
 
-	// 선택항목(대출자번호) 수집·이용 동의 일시 (V14). 동의 안 했으면 null, 대출자번호도 저장하지 않음
+	// 동의문 1번의 선택항목(대출자번호) 동의 일시 (V14). 2번부터 대출자번호가 필수항목이라 새 가입자는 null
 	@Column(name = "optional_agreed_at")
 	private Instant optionalAgreedAt;
+
+	// "만 19세 이상입니다" 확인 시각 (V23). 그 전 가입자는 null
+	@Column(name = "adult_confirmed_at")
+	private Instant adultConfirmedAt;
 
 	// 독서 독려 알림 수신 동의 시각. null이면 동의 안 함 (V2 기준)
 	@Column(name = "reminder_agreed_at")
@@ -94,7 +98,7 @@ public class User {
 	 * loginId는 LoginIds로 정리한 값, phone은 PhoneNumbers로 정리한 값, passwordHash는 이미 해시한 값을 넣음.
 	 * reminderAgreed가 true면 알림 동의 시각을 now로 남김.
 	 * consentFormVersion은 동의한 수집·이용 동의문 버전 (현재 버전).
-	 * 대출자번호(선택항목)가 있으면 선택항목에도 동의한 것으로 봄. 서비스에서 동의를 먼저 확인함
+	 * 대출자번호는 필수항목, 만 19세 이상 확인은 서비스에서 먼저 확인함. 확인 시각을 now로 남김 (V23)
 	 */
 	public static User create(String loginId, String name, String phone, String passwordHash, String loanMemberNo,
 			boolean reminderAgreed, int consentFormVersion, Instant now) {
@@ -106,7 +110,7 @@ public class User {
 		user.loanMemberNo = loanMemberNo;
 		user.privacyAgreedAt = now;
 		user.privacyAgreedVersion = consentFormVersion;
-		user.optionalAgreedAt = loanMemberNo != null ? now : null;
+		user.adultConfirmedAt = now;
 		user.reminderAgreedAt = reminderAgreed ? now : null;
 		user.mustChangePassword = false;
 		user.failedLoginCount = 0;

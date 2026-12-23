@@ -153,19 +153,19 @@ class SignupIntegrationTest {
 	// 아이디는 "t" + 전화번호
 	private static String body(String name, String phone, String password, boolean agreed) {
 		return """
-				{"loginId":"t%s","name":"%s","phone":"%s","password":"%s","privacyAgreed":%s,"privacyPolicyVersion":1}"""
+				{"loginId":"t%s","name":"%s","phone":"%s","password":"%s","privacyAgreed":%s,"consentFormVersion":2,"loanMemberNo":"D12345","adultConfirmed":true}"""
 				.formatted(phone, name, phone, password, agreed);
 	}
 
 	private static String bodyWithLoginId(String loginId, String phone, String password) {
 		return """
-				{"loginId":"%s","name":"홍길동","phone":"%s","password":"%s","privacyAgreed":true,"privacyPolicyVersion":1}"""
+				{"loginId":"%s","name":"홍길동","phone":"%s","password":"%s","privacyAgreed":true,"consentFormVersion":2,"loanMemberNo":"D12345","adultConfirmed":true}"""
 				.formatted(loginId, phone, password);
 	}
 
 	private static String bodyWithReminder(String phone, boolean reminder) {
 		return """
-				{"loginId":"t%s","name":"홍길동","phone":"%s","password":"%s","privacyAgreed":true,"privacyPolicyVersion":1,"reminderAgreed":%s}"""
+				{"loginId":"t%s","name":"홍길동","phone":"%s","password":"%s","privacyAgreed":true,"consentFormVersion":2,"loanMemberNo":"D12345","adultConfirmed":true,"reminderAgreed":%s}"""
 				.formatted(phone, phone, PASSWORD, reminder);
 	}
 

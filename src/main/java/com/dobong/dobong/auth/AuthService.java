@@ -17,7 +17,6 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.util.StringUtils;
 
 /**
  * 회원가입(F-0101), 로그인·로그아웃(F-0102)
@@ -92,12 +91,14 @@ public class AuthService {
 					"개인정보 수집·이용 동의문이 바뀌었습니다. 다시 확인하고 동의해 주세요.");
 		}
 
-		// 대출자번호는 선택항목이라 따로 동의한 경우에만 받음 (개인정보 보호법 제22조 제3항)
-		String loanMemberNo = StringUtils.hasText(request.loanMemberNo()) ? request.loanMemberNo().strip() : null;
-		if (loanMemberNo != null && !Boolean.TRUE.equals(request.optionalAgreed())) {
-			throw ApiException.badRequest("OPTIONAL_CONSENT_REQUIRED",
-					"대출자번호를 입력하려면 선택항목 수집·이용에 동의해 주세요.");
+		// 만 19세 이상 확인, 대출자번호는 필수 (동의문 2번, V23). 요청 검사에서 먼저 400, 여기는 한 번 더 확인
+		if (!Boolean.TRUE.equals(request.adultConfirmed())) {
+			throw ApiException.badRequest("INVALID_INPUT", "만 19세 이상만 가입할 수 있습니다.");
 		}
+		if (request.loanMemberNo() == null || request.loanMemberNo().isBlank()) {
+			throw ApiException.badRequest("INVALID_INPUT", "대출회원번호를 입력해 주세요.");
+		}
+		String loanMemberNo = request.loanMemberNo().strip();
 		boolean reminderAgreed = Boolean.TRUE.equals(request.reminderAgreed());
 		User user = User.create(loginId, request.name().strip(), phone, passwordEncoder.encode(request.password()),
 				loanMemberNo, reminderAgreed, consentFormVersion, clock.instant());

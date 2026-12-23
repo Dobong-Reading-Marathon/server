@@ -33,6 +33,8 @@ public record SignupRequest(
 		@Size(max = 100, message = "비밀번호가 너무 깁니다.")
 		String password,
 
+		// 필수 (동의문 2번, V23). 동명이인 구분과 통계에 씀
+		@NotBlank(message = "대출회원번호를 입력해 주세요.")
 		@Size(max = 30, message = "대출회원번호는 30자 이하로 입력해 주세요.")
 		@Pattern(regexp = "^[0-9A-Za-z\\-]*$", message = "대출회원번호는 숫자, 영문, 하이픈만 쓸 수 있습니다.")
 		String loanMemberNo,
@@ -51,13 +53,18 @@ public record SignupRequest(
 		@Positive(message = "개인정보 수집·이용 동의문 버전이 올바르지 않습니다.")
 		Integer consentFormVersion,
 
-		// 선택항목(대출자번호) 수집·이용 동의. 대출자번호를 넣으면 true여야 함 (V14)
-		Boolean optionalAgreed) {
+		// 예전 선택항목(대출자번호) 동의. V23부터 대출자번호가 필수항목이라 받기만 하고 쓰지 않음 (프론트가 뺄 때까지)
+		Boolean optionalAgreed,
+
+		// "만 19세 이상입니다" 확인 (필수, V23)
+		@NotNull(message = "만 19세 이상인지 확인해 주세요.")
+		@AssertTrue(message = "만 19세 이상만 가입할 수 있습니다.")
+		Boolean adultConfirmed) {
 
 	@Override
 	public String toString() {
 		return "SignupRequest[loginId=***, name=***, phone=***, password=***, loanMemberNo=***, privacyAgreed=" + privacyAgreed
 				+ ", reminderAgreed=" + reminderAgreed + ", consentFormVersion=" + consentFormVersion
-				+ ", optionalAgreed=" + optionalAgreed + "]";
+				+ ", optionalAgreed=" + optionalAgreed + ", adultConfirmed=" + adultConfirmed + "]";
 	}
 }

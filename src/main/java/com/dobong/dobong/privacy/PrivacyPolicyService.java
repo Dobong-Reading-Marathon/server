@@ -97,7 +97,8 @@ public class PrivacyPolicyService {
 				user.getOptionalAgreedAt() != null,
 				user.getOptionalAgreedAt(),
 				user.getReminderAgreedAt() != null,
-				user.getReminderAgreedAt());
+				user.getReminderAgreedAt(),
+				user.getAdultConfirmedAt());
 	}
 
 	// ------------------------------------------------------------

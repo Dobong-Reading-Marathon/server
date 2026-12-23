@@ -117,7 +117,7 @@ class DashboardIntegrationTest {
 		HttpRequest request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/auth/signup"))
 				.header("Content-Type", "application/json")
 				.POST(HttpRequest.BodyPublishers.ofString("""
-						{"loginId":"t%1$s","name":"홍길동","phone":"%s","password":"reading2027!","privacyAgreed":true,"privacyPolicyVersion":1}""".formatted(phone)))
+						{"loginId":"t%1$s","name":"홍길동","phone":"%s","password":"reading2027!","privacyAgreed":true,"consentFormVersion":2,"loanMemberNo":"D12345","adultConfirmed":true}""".formatted(phone)))
 				.build();
 		HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString());
 		assertThat(response.statusCode()).isEqualTo(201);

@@ -120,7 +120,7 @@ class CourseChangeIntegrationTest {
 		String phone = "0108" + String.format("%07d", ThreadLocalRandom.current().nextInt(10_000_000));
 		phones.add(phone);
 		HttpResponse<String> res = post("/api/auth/signup", null, """
-				{"loginId":"t%1$s","name":"홍길동","phone":"%s","password":"%s","privacyAgreed":true,"consentFormVersion":1}"""
+				{"loginId":"t%1$s","name":"홍길동","phone":"%s","password":"%s","privacyAgreed":true,"consentFormVersion":2,"loanMemberNo":"D12345","adultConfirmed":true}"""
 				.formatted(phone, PASSWORD));
 		assertThat(res.statusCode()).isEqualTo(201);
 		return match(TOKEN, res.body());
