@@ -53,7 +53,7 @@ class LoginIntegrationTest {
 	@DisplayName("가입 토큰으로 내 정보 200 → 로그인 → 로그아웃하면 같은 토큰은 401")
 	void signupLoginLogout() throws Exception {
 		HttpResponse<String> signup = post("/api/auth/signup", null, """
-				{"loginId":"%s","name":"홍길동","phone":"%s","password":"%s","privacyAgreed":true,"privacyPolicyVersion":1,"reminderAgreed":true}"""
+				{"loginId":"%s","name":"홍길동","phone":"%s","password":"%s","privacyAgreed":true,"consentFormVersion":2,"loanMemberNo":"D12345","adultConfirmed":true,"reminderAgreed":true}"""
 				.formatted(loginId, phone, PASSWORD));
 		assertThat(signup.statusCode()).isEqualTo(201);
 		String signupToken = token(signup.body());
@@ -85,7 +85,7 @@ class LoginIntegrationTest {
 	@DisplayName("전화번호로는 로그인할 수 없고, 예전 요청 형식(phone)은 400")
 	void phoneLoginNotAllowed() throws Exception {
 		assertThat(post("/api/auth/signup", null, """
-				{"loginId":"%s","name":"홍길동","phone":"%s","password":"%s","privacyAgreed":true,"privacyPolicyVersion":1}"""
+				{"loginId":"%s","name":"홍길동","phone":"%s","password":"%s","privacyAgreed":true,"consentFormVersion":2,"loanMemberNo":"D12345","adultConfirmed":true}"""
 				.formatted(loginId, phone, PASSWORD)).statusCode()).isEqualTo(201);
 
 		assertThat(login(phone, PASSWORD, true).statusCode()).isEqualTo(401);
@@ -107,7 +107,7 @@ class LoginIntegrationTest {
 	@DisplayName("틀린 비밀번호와 없는 아이디는 같은 응답, 5번 틀리면 맞는 비밀번호로도 429")
 	void wrongPasswordAndLockout() throws Exception {
 		assertThat(post("/api/auth/signup", null, """
-				{"loginId":"%s","name":"홍길동","phone":"%s","password":"%s","privacyAgreed":true,"privacyPolicyVersion":1}"""
+				{"loginId":"%s","name":"홍길동","phone":"%s","password":"%s","privacyAgreed":true,"consentFormVersion":2,"loanMemberNo":"D12345","adultConfirmed":true}"""
 				.formatted(loginId, phone, PASSWORD)).statusCode()).isEqualTo(201);
 
 		HttpResponse<String> wrong = login(loginId, "wrongpass1", true);

@@ -133,7 +133,7 @@ class EnrollmentIntegrationTest {
 		String phone = "0109" + String.format("%07d", ThreadLocalRandom.current().nextInt(10_000_000));
 		phones.add(phone);
 		HttpResponse<String> res = post("/api/auth/signup", null, """
-				{"loginId":"t%1$s","name":"홍길동","phone":"%s","password":"%s","privacyAgreed":true,"privacyPolicyVersion":1}""".formatted(phone, PASSWORD));
+				{"loginId":"t%1$s","name":"홍길동","phone":"%s","password":"%s","privacyAgreed":true,"consentFormVersion":2,"loanMemberNo":"D12345","adultConfirmed":true}""".formatted(phone, PASSWORD));
 		assertThat(res.statusCode()).isEqualTo(201);
 		Matcher m = TOKEN.matcher(res.body());
 		assertThat(m.find()).as("응답에 token이 있어야 함").isTrue();

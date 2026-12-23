@@ -96,17 +96,17 @@ public class DemoDataLoader implements ApplicationRunner {
 
 	static final List<DemoParticipant> PARTICIPANTS = List.of(
 			new DemoParticipant("김하늘", "01099990001", 0, 103, 100, false, "LM-1001"), // 쪽수, 서평 모두 채움 → 완주 승인 대기
-			new DemoParticipant("이도윤", "01099990002", 0, 60, 34, false, null),
-			new DemoParticipant("박서연", "01099990003", 1, 104, 100, true, "LM-1003"),  // 사서가 완주 승인 → 완주
-			new DemoParticipant("최지우", "01099990004", 1, 30, 20, false, null),
+			new DemoParticipant("이도윤", "01099990002", 0, 60, 34, false, "LM-1002"),
+			new DemoParticipant("박서연", "01099990003", 1, 104, 100, true, "LM-1003"), // 사서가 완주 승인 → 완주
+			new DemoParticipant("최지우", "01099990004", 1, 30, 20, false, "LM-1004"),
 			new DemoParticipant("정민준", "01099990005", 2, 45, 40, false, "LM-1005"),
-			new DemoParticipant("강수아", "01099990006", 2, 0, 0, false, null),          // 막 신청해서 기록 없음
-			new DemoParticipant("조은우", "01099990007", 3, 20, 14, false, null),
+			new DemoParticipant("강수아", "01099990006", 2, 0, 0, false, "LM-1006"), // 막 신청해서 기록 없음
+			new DemoParticipant("조은우", "01099990007", 3, 20, 14, false, "LM-1007"),
 			new DemoParticipant("윤채원", "01099990008", 4, 15, 7, false, "LM-1008"),
-			new DemoParticipant("장예준", "01099990009", 5, 10, 5, false, null),
-			new DemoParticipant("임하은", "01099990010", 0, 105, 67, false, null),       // 쪽수는 채웠지만 서평이 모자람 → 진행 중
+			new DemoParticipant("장예준", "01099990009", 5, 10, 5, false, "LM-1009"),
+			new DemoParticipant("임하은", "01099990010", 0, 105, 67, false, "LM-1010"), // 쪽수는 채웠지만 서평이 모자람 → 진행 중
 			new DemoParticipant("한서준", "01099990011", 1, 70, 60, false, "LM-1011"),
-			new DemoParticipant("오지민", "01099990012", 2, 50, 47, false, null));
+			new DemoParticipant("오지민", "01099990012", 2, 50, 47, false, "LM-1012"));
 
 	/**
 	 * 다른 시연 참가자의 책장. 참가자마다 다른 곳부터 차례로 꺼내 읽는다.
@@ -181,7 +181,7 @@ public class DemoDataLoader implements ApplicationRunner {
 	/** 현재 회차에 시연 참가자와 다른 참가자들, 그 기록을 새로 넣는다. 시연 참가자의 참가 신청 id를 돌려준다. 테스트에서도 부른다 */
 	@Transactional
 	public long load(Round round) {
-		long userId = upsertUser(DEMO_LOGIN_ID, DEMO_NAME, DEMO_PHONE, null);
+		long userId = upsertUser(DEMO_LOGIN_ID, DEMO_NAME, DEMO_PHONE, "LM-1000");
 		List<Long> otherUserIds = IntStream.range(0, PARTICIPANTS.size())
 				.mapToObj(i -> upsertUser(participantLoginId(i), PARTICIPANTS.get(i).name(), PARTICIPANTS.get(i).phone(),
 						PARTICIPANTS.get(i).loanMemberNo()))
@@ -299,18 +299,17 @@ public class DemoDataLoader implements ApplicationRunner {
 			// 비밀번호를 바꿨거나 잠겼어도 다시 로그인할 수 있게 되돌린다. V10에서 user+번호로 채워진 아이디도 바꾼다
 			jdbcTemplate.update("""
 					UPDATE users SET login_id = ?, name = ?, loan_member_no = ?, password_hash = ?, failed_login_count = 0,
-					       locked_until = NULL, updated_at = now(),
-					       optional_agreed_at = CASE WHEN loan_member_no IS NULL THEN NULL ELSE coalesce(optional_agreed_at, now()) END
+					       locked_until = NULL, updated_at = now(), adult_confirmed_at = coalesce(adult_confirmed_at, now())
 					WHERE id = ?""", loginId, name, loanMemberNo, hash, existing.get(0));
 			return existing.get(0);
 		}
-		// 동의 버전은 수집·이용 동의문 버전 (V14부터 consent_forms). 대출자번호가 있으면 선택항목도 동의
+		// 동의 버전은 수집·이용 동의문 버전 (V14부터 consent_forms). 2번부터 선택항목 동의(optional_agreed_at) 없음
 		Integer consentFormVersion = jdbcTemplate.queryForObject("SELECT max(version) FROM consent_forms", Integer.class);
 		return jdbcTemplate.queryForObject("""
 				INSERT INTO users (login_id, name, phone, password_hash, loan_member_no, privacy_agreed_at,
-				                   privacy_agreed_version, optional_agreed_at)
-				VALUES (?, ?, ?, ?, ?, now(), ?, CASE WHEN CAST(? AS varchar) IS NULL THEN NULL ELSE now() END) RETURNING id""",
-				Long.class, loginId, name, phone, hash, loanMemberNo, consentFormVersion, loanMemberNo);
+				                   privacy_agreed_version, adult_confirmed_at)
+				VALUES (?, ?, ?, ?, ?, now(), ?, now()) RETURNING id""",
+				Long.class, loginId, name, phone, hash, loanMemberNo, consentFormVersion);
 	}
 
 	/** 시연 참가자 한 명의 모든 회차 기록을 지운다 */
