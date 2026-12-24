@@ -86,6 +86,10 @@ public class User {
 	@Column(name = "locked_until")
 	private Instant lockedUntil;
 
+	// 방문 신청서로 회원을 만든 관리자 (V25, F-0805). 본인 가입이면 null
+	@Column(name = "registered_by_admin_id")
+	private Long registeredByAdminId;
+
 	@Column(name = "created_at", nullable = false, updatable = false)
 	private Instant createdAt;
 
@@ -117,6 +121,37 @@ public class User {
 		user.createdAt = now;
 		user.updatedAt = now;
 		return user;
+	}
+
+	/**
+	 * 관리자가 방문 신청서로 회원 생성 (F-0805)
+	 *
+	 * - 서면 동의·만 19세 이상 확인은 관리자가 했고, 시각은 등록 시각으로 남김 (create와 같음)
+	 * - 임시 비밀번호 상태로 만듦. 첫 로그인 때 비밀번호를 바꿔야 하고 tempPasswordExpiresAt이 지나면 로그인 불가
+	 * - 알림 동의는 받지 않음 (본인이 앱에서 켤 수 있음)
+	 */
+	public static User createByAdmin(String loginId, String name, String phone, String temporaryPasswordHash,
+			String loanMemberNo, int consentFormVersion, Instant tempPasswordExpiresAt, Long adminId, Instant now) {
+		User user = create(loginId, name, phone, temporaryPasswordHash, loanMemberNo, false, consentFormVersion, now);
+		user.mustChangePassword = true;
+		user.tempPasswordExpiresAt = tempPasswordExpiresAt;
+		user.registeredByAdminId = adminId;
+		return user;
+	}
+
+	/**
+	 * 기존 회원을 관리자가 방문 신청으로 참가 등록할 때 (F-0805)
+	 *
+	 * - 성인 확인 기록이 없으면(V23 전 가입) 관리자 확인 시각을 남김
+	 * - 대출회원번호가 없으면 신청서 값으로 채움. 이미 있으면 바꾸지 않음
+	 */
+	public void completeByAdmin(String loanMemberNo, Instant now) {
+		if (this.adultConfirmedAt == null) {
+			this.adultConfirmedAt = now;
+		}
+		if (this.loanMemberNo == null && loanMemberNo != null) {
+			this.loanMemberNo = loanMemberNo;
+		}
 	}
 
 	/**

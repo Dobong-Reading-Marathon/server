@@ -99,6 +99,30 @@ public class EnrollmentService {
 		return response(saved);
 	}
 
+	/**
+	 * [F-0805] 관리자가 방문 신청서로 참가 등록
+	 *
+	 * - 회차·기간 검사는 부르는 쪽(OfflineRegistrationService)에서. 신청 기간이 지나도 운영 중이면 등록 가능
+	 * - 가족 구성원은 대표의 참가 id로 연결. 같은 회차·같은 가족 코스·대표 역할·인원은 앱과 같게 검사
+	 * - 관리자는 참가자 정보를 이미 볼 수 있어 이름 확인·시도 횟수 제한은 두지 않음
+	 */
+	@Transactional
+	public Enrollment enrollByAdmin(Long userId, Course course, FamilyRole role, Long leaderEnrollmentId) {
+		Round round = course.getRound();
+		if (enrollmentRepository.existsByUserIdAndRoundId(userId, round.getId())) {
+			throw alreadyEnrolled();
+		}
+		FamilyLink link = resolveFamilyByAdmin(userId, course, role, leaderEnrollmentId);
+
+		Enrollment enrollment = Enrollment.create(userId, course, clock.instant());
+		enrollment.setFamily(link.role(), link.leaderEnrollmentId());
+		try {
+			return enrollmentRepository.saveAndFlush(enrollment);
+		} catch (DataIntegrityViolationException e) {
+			throw alreadyEnrolled();
+		}
+	}
+
 	// 현재 회차(F-0201 규칙)의 내 참가. 신청 안 했으면 빈 값
 	@Transactional(readOnly = true)
 	public Optional<EnrollmentResponse> current(Long userId) {
@@ -203,7 +227,36 @@ public class EnrollmentService {
 			throw leaderNotFound();
 		}
 
-		// 대표 행을 잠근 뒤 세므로 동시에 들어와도 최대 인원을 넘지 않음. 이미 이 대표의 구성원이면 나는 빼고 셈
+		checkFamilySize(userId, course, leader);
+		return new FamilyLink(FamilyRole.MEMBER, leader.getId());
+	}
+
+	// 관리자 등록용 가족 확인 (F-0805). 대표는 참가 id로 고름
+	private FamilyLink resolveFamilyByAdmin(Long userId, Course course, FamilyRole role, Long leaderEnrollmentId) {
+		if (!course.isFamily()) {
+			return FamilyLink.NONE;
+		}
+		if (role == null) {
+			throw ApiException.badRequest("FAMILY_ROLE_REQUIRED", "가족 풀코스는 대표 또는 구성원으로 등록해 주세요.");
+		}
+		if (role == FamilyRole.LEADER) {
+			return new FamilyLink(FamilyRole.LEADER, null);
+		}
+		if (leaderEnrollmentId == null) {
+			throw ApiException.badRequest("FAMILY_LEADER_REQUIRED", "가족 대표의 참가를 선택해 주세요.");
+		}
+		Enrollment leader = enrollmentRepository.findByIdForUpdate(leaderEnrollmentId)
+				.orElseThrow(EnrollmentService::leaderNotSelectable);
+		if (!leader.getCourse().getId().equals(course.getId()) || leader.getFamilyRole() != FamilyRole.LEADER
+				|| leader.getUserId().equals(userId)) {
+			throw leaderNotSelectable();
+		}
+		checkFamilySize(userId, course, leader);
+		return new FamilyLink(FamilyRole.MEMBER, leader.getId());
+	}
+
+	// 대표 행을 잠근 뒤 세므로 동시에 들어와도 최대 인원을 넘지 않음. 이미 이 대표의 구성원이면 나는 빼고 셈
+	private void checkFamilySize(Long userId, Course course, Enrollment leader) {
 		long members = enrollmentRepository.countByFamilyLeaderEnrollmentId(leader.getId());
 		boolean alreadyMember = enrollmentRepository.findByUserIdAndRoundId(userId, course.getRound().getId())
 				.map(e -> leader.getId().equals(e.getFamilyLeaderEnrollmentId())).orElse(false);
@@ -212,7 +265,6 @@ public class EnrollmentService {
 			throw ApiException.conflict("FAMILY_FULL",
 					"가족 인원이 다 찼습니다. 대표 포함 " + familyProperties.maxSize() + "명까지 함께할 수 있습니다.");
 		}
-		return new FamilyLink(FamilyRole.MEMBER, leader.getId());
 	}
 
 	// 응답에 가족 정보 붙이기. 가족끼리는 이름만
@@ -241,6 +293,11 @@ public class EnrollmentService {
 	private static ApiException leaderNotFound() {
 		return ApiException.badRequest("FAMILY_LEADER_NOT_FOUND",
 				"대표자 정보를 확인해 주세요. 아이디와 이름이 맞는지, 대표가 같은 가족 풀코스에 대표로 신청했는지 확인해 주세요.");
+	}
+
+	private static ApiException leaderNotSelectable() {
+		return ApiException.badRequest("FAMILY_LEADER_NOT_FOUND",
+				"대표로 고를 수 없는 참가입니다. 같은 회차·같은 가족 풀코스에 대표로 신청한 참가인지 확인해 주세요.");
 	}
 
 	private static ApiException alreadyEnrolled() {

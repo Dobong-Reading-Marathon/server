@@ -27,6 +27,11 @@ public interface EnrollmentRepository extends JpaRepository<Enrollment, Long> {
 	@Query("SELECT e FROM Enrollment e WHERE e.userId = :userId AND e.round.id = :roundId")
 	Optional<Enrollment> findByUserIdAndRoundIdForUpdate(@Param("userId") Long userId, @Param("roundId") Long roundId);
 
+	// 관리자가 고른 가족 대표의 참가를 행 잠금으로 조회 (F-0805)
+	@Lock(LockModeType.PESSIMISTIC_WRITE)
+	@Query("SELECT e FROM Enrollment e WHERE e.id = :id")
+	Optional<Enrollment> findByIdForUpdate(@Param("id") Long id);
+
 	// 대표에 연결된 구성원 수 (F-0203)
 	long countByFamilyLeaderEnrollmentId(Long leaderEnrollmentId);
 

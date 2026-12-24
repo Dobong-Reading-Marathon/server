@@ -70,7 +70,7 @@ public class PasswordResetService {
 	}
 
 	// 무작위 값도 규칙을 한 번 더 확인. 아주 드물게 전화번호 뒤 8자리와 겹치면 다시 만듦
-	static String generate(String phone) {
+	public static String generate(String phone) {
 		for (int i = 0; i < 20; i++) {
 			String candidate = TemporaryPasswords.generate();
 			try {
