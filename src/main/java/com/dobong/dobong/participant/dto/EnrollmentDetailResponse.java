@@ -100,9 +100,10 @@ public record EnrollmentDetailResponse(
 	 * 등록 도서 한 권. readPages, completed, reviewCounted는 집계에 들어가는 기록(counted)만으로 계산한다.
 	 * 그래서 모든 책의 readPages 합은 progress.pages.current와 같다.
 	 *
-	 * @param registrationNo 소장도서 등록번호. 없으면 null
-	 * @param reviewCounted  이 책의 서평이 서평 편수에 들어가면 true
-	 * @param logs           읽은 날짜 순서, 같은 날이면 시작 쪽 순서
+	 * @param registrationNo        소장도서 등록번호. 없으면 null
+	 * @param registrationInputType 등록번호 입력 방식. PHOTO(촬영) / MANUAL(직접 입력). 기록이 없으면 null
+	 * @param reviewCounted         이 책의 서평이 서평 편수에 들어가면 true
+	 * @param logs                  읽은 날짜 순서, 같은 날이면 시작 쪽 순서
 	 */
 	public record BookDetail(
 			long enrollmentBookId,
@@ -113,6 +114,7 @@ public record EnrollmentDetailResponse(
 			boolean libraryOwned,
 			boolean children,
 			String registrationNo,
+			String registrationInputType,
 			LocalDate loanDate,
 			LocalDate returnDate,
 			int readPages,
@@ -122,7 +124,8 @@ public record EnrollmentDetailResponse(
 
 		static BookDetail of(EnrollmentBookRow book, BookProgress progress, List<LogDetail> logs) {
 			return new BookDetail(book.enrollmentBookId(), book.bookId(), book.title(), book.author(), book.totalPages(),
-					book.libraryOwned(), book.children(), book.registrationNo(), book.loanDate(), book.returnDate(),
+					book.libraryOwned(), book.children(), book.registrationNo(), book.registrationInputType(),
+					book.loanDate(), book.returnDate(),
 					progress.readPages(), progress.completed(), progress.reviewCounted(), logs);
 		}
 	}

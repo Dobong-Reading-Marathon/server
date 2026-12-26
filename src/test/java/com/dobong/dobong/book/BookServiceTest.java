@@ -49,7 +49,7 @@ public class BookServiceTest {
                 1L ,"어린왕자","생택쥐페리",100,
                 null,null,null,
                 REG_NO,null,null,
-                null,null);
+                null,null,null);
 
         EnrollmentBookResponse response = bookService.register(USER_ID, request);
 
@@ -63,7 +63,7 @@ public class BookServiceTest {
                 1L ,"어린왕자","생택쥐페리",100,
                 null,null,null,
                 REG_NO,null,null,
-                true,null);
+                true,null,null);
 
         EnrollmentBookResponse response = bookService.register(USER_ID, request);
 
@@ -77,7 +77,7 @@ public class BookServiceTest {
                 1L ,"어린왕자","생택쥐페리",100,
                 null,null,null,
                 REG_NO,null,null,
-                null,null);
+                null,null,null);
 
         EnrollmentBookResponse response = bookService.register(USER_ID, request);
 
@@ -93,7 +93,7 @@ public class BookServiceTest {
                 1L ,"어린왕자","생택쥐페리",100,
                 null,null,null,
                 REG_NO,null,null,
-                null,null);
+                null,null,null);
 
         bookService.register(USER_ID, request);
 
@@ -101,6 +101,29 @@ public class BookServiceTest {
         verify(enrollmentBookRepository).save(captor.capture());
         assertThat(captor.getValue().getRegistrationNo()).isEqualTo(REG_NO);
         assertThat(captor.getValue().isLibraryOwned()).isTrue();
+    }
+
+    @Test
+    @DisplayName("등록번호 입력 방식을 보내면 그대로 저장한다")
+    void registerSavesRegistrationInputType(){
+        bookService.register(USER_ID, withInputType(RegistrationInputType.MANUAL));
+        bookService.register(USER_ID, withInputType(RegistrationInputType.PHOTO));
+
+        org.mockito.ArgumentCaptor<EnrollmentBook> captor = org.mockito.ArgumentCaptor.forClass(EnrollmentBook.class);
+        verify(enrollmentBookRepository, org.mockito.Mockito.times(2)).save(captor.capture());
+        assertThat(captor.getAllValues())
+                .extracting(EnrollmentBook::getRegistrationInputType)
+                .containsExactly(RegistrationInputType.MANUAL, RegistrationInputType.PHOTO);
+    }
+
+    @Test
+    @DisplayName("등록번호 입력 방식을 보내지 않아도 등록되고 null로 저장한다")
+    void registerWithoutInputTypeStoresNull(){
+        bookService.register(USER_ID, withInputType(null));
+
+        org.mockito.ArgumentCaptor<EnrollmentBook> captor = org.mockito.ArgumentCaptor.forClass(EnrollmentBook.class);
+        verify(enrollmentBookRepository).save(captor.capture());
+        assertThat(captor.getValue().getRegistrationInputType()).isNull();
     }
 
     @Test
@@ -112,7 +135,7 @@ public class BookServiceTest {
                 2L ,"어린왕자","생택쥐페리",100,
                 "9788937460470",null,null,
                 REG_NO,null,null,
-                null,null);
+                null,null,null);
 
         assertThatThrownBy(() -> bookService.register(USER_ID, request))
                 .isInstanceOfSatisfying(ApiException.class, e -> {
@@ -131,7 +154,7 @@ public class BookServiceTest {
                 999L ,"어린왕자","생택쥐페리",100,
                 null,null,null,
                 REG_NO,null,null,
-                null,null);
+                null,null,null);
 
         assertThatThrownBy(() -> bookService.register(USER_ID, request))
                 .isInstanceOfSatisfying(ApiException.class, e -> {
@@ -193,6 +216,13 @@ public class BookServiceTest {
         return new BookRegisterRequest(1L,"어린왕자","생택쥐페리",100,
                 isbn,null,null,
                 REG_NO,null,null,
-                null,coverUrl);
+                null,coverUrl,null);
+    }
+
+    private BookRegisterRequest withInputType(RegistrationInputType inputType){
+        return new BookRegisterRequest(1L,"어린왕자","생택쥐페리",100,
+                null,null,null,
+                REG_NO,null,null,
+                null,null,inputType);
     }
 }

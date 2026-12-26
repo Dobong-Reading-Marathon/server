@@ -12,6 +12,7 @@ import java.util.Optional;
  * 책 정보(books)는 한 권당 한 번만 저장하고, 참가자별 정보는 내서재(enrollment_books)에 저장한다.
  * 아동도서 여부는 책 정보에 함께 저장한다.
  * 도서관 소장 여부는 따로 받지 않고, 등록번호가 있으면 소장 도서로 저장한다.
+ * 등록번호 입력 방식(촬영/직접 입력)은 선택값이라, 보내지 않으면 null로 저장한다.
  */
 
 @Service
@@ -59,6 +60,7 @@ public class BookService {
             throw ApiException.conflict("BOOK_ALREADY_REGISTERED", "이미 내서재에 등록한 도서입니다.");
         }
         // 3) 내 서재 저장 : 등록번호가 있으면 도서관 소장 도서로 저장 (공백 정리는 요청 DTO에서 끝남)
+        //    등록번호 입력 방식은 받은 값 그대로 저장 (안 보내면 null)
         String registrationNo = request.registrationNo();
         boolean libraryOwned = registrationNo != null && !registrationNo.isBlank();
 
@@ -68,7 +70,8 @@ public class BookService {
                 libraryOwned,
                 registrationNo,
                 request.loanDate(),
-                request.returnDate()
+                request.returnDate(),
+                request.registrationInputType()
         ));
         // 4) 응답 돌려주기 : Entity를 그대로 내보내지 않고,응답 상자로 바꿈
         return EnrollmentBookResponse.from(saved);

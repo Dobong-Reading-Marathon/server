@@ -28,6 +28,7 @@ public class EnrollmentBookDetailRepository {
 			       eb.is_library_owned,
 			       b.is_children,
 			       eb.registration_no,
+			       eb.registration_input_type,
 			       eb.loan_date,
 			       eb.return_date
 			FROM enrollment_books eb
@@ -69,6 +70,7 @@ public class EnrollmentBookDetailRepository {
 			rs.getBoolean("is_library_owned"),
 			rs.getBoolean("is_children"),
 			rs.getString("registration_no"),
+			rs.getString("registration_input_type"),
 			rs.getObject("loan_date", LocalDate.class),
 			rs.getObject("return_date", LocalDate.class));
 

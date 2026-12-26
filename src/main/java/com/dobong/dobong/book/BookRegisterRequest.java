@@ -13,6 +13,7 @@ import java.time.LocalDate;
  * 도서 수동 등록 요청 (F-0301).
  * 프론트가 보낸 값을 받는 상자이고, 빈 값이나 잘못된 형식은 여기서 걸러진다.
  * 도서관 등록번호는 필수이며, 등록번호가 있으면 도서관 소장 도서로 저장한다.
+ * 등록번호 입력 방식은 선택값이며, 보내지 않으면 null로 저장한다.
  * 아동도서 여부(F-0303)는 선택값이며, 보내지 않으면 false로 처리한다.
  */
 
@@ -43,7 +44,10 @@ public record BookRegisterRequest(
 
         // 선택: 표지 주소(예스24 검색 결과). 값이 있으면 https://로 시작하고 500자 이내
         @Size(max = Book.COVER_URL_MAX_LENGTH, message = "표지 주소는 " + Book.COVER_URL_MAX_LENGTH + "자 이내입니다.")
-        @Pattern(regexp = "^$|^https://.*", flags = Pattern.Flag.CASE_INSENSITIVE, message = "표지 주소는 https://로 시작해야 합니다.") String coverUrl
+        @Pattern(regexp = "^$|^https://.*", flags = Pattern.Flag.CASE_INSENSITIVE, message = "표지 주소는 https://로 시작해야 합니다.") String coverUrl,
+
+        // 선택: 등록번호 입력 방식 (PHOTO: 촬영, MANUAL: 직접 입력). 보내지 않으면 null
+        RegistrationInputType registrationInputType
 ) {
     // 등록번호 앞뒤 공백을 지운다. 검증(@NotBlank, @Size)은 지운 뒤의 값으로 된다.
     public BookRegisterRequest {
