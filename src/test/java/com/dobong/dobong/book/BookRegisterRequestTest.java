@@ -11,10 +11,10 @@ class BookRegisterRequestTest {
 
     private final Validator validator = Validation.buildDefaultValidatorFactory().getValidator();
 
-    /** 등록번호와 표지 주소만 바꿔 가며 쓰는 요청. 나머지는 정상값 */
+    /** 등록번호와 표지 주소만 바꿔 가며 쓰는 요청. 나머지는 정상값 (입력 방식은 보내지 않음) */
     private BookRegisterRequest request(String registrationNo, String coverUrl) {
         return new BookRegisterRequest(1L, "어린왕자", "생텍쥐페리", 100,
-                null, null, null, registrationNo, null, null, null, coverUrl);
+                null, null, null, registrationNo, null, null, null, coverUrl, null);
     }
 
     private boolean coverUrlInvalid(String coverUrl) {
@@ -85,5 +85,16 @@ class BookRegisterRequestTest {
 
         assertThat(trimmed.registrationNo()).isEqualTo("A".repeat(30));
         assertThat(validator.validateProperty(trimmed, "registrationNo")).isEmpty();
+    }
+
+    // ---- 등록번호 입력 방식 ----
+
+    @Test
+    @DisplayName("등록번호 입력 방식은 보내지 않아도 허용한다")
+    void allowsNullRegistrationInputType() {
+        BookRegisterRequest withoutInputType = request("EM0000001", null);
+
+        assertThat(withoutInputType.registrationInputType()).isNull();
+        assertThat(validator.validate(withoutInputType)).isEmpty();
     }
 }
