@@ -1,6 +1,8 @@
 package com.dobong.dobong.participant;
 
 import com.dobong.dobong.common.ApiException;
+import com.dobong.dobong.notification.NotificationService;
+import com.dobong.dobong.notification.NotificationType;
 import com.dobong.dobong.participant.dto.CompletionApprovalRequest;
 import com.dobong.dobong.participant.dto.CompletionApprovalResponse;
 import com.dobong.dobong.progress.Completion;
@@ -24,6 +26,7 @@ import org.springframework.transaction.annotation.Transactional;
  *
  * 승인하면 그 시점의 집계 값은 저장하지 않고 상태(COMPLETED)와 승인 정보만 남긴다. 집계는 계속 조회할 때 계산한다.
  * 승인 때 확인한 대출 권수는 확인값으로 저장하고, 그 시점의 예상 대출 권수와 확인 시각도 함께 남긴다.
+ * 승인하면 참가자에게 완주 승인 알림도 보낸다.
  */
 @Service
 @RequiredArgsConstructor
@@ -35,6 +38,7 @@ public class CompletionApprovalService {
 	private final JdbcTemplate jdbcTemplate;
 	private final ParticipantRepository participantRepository;
 	private final ReadingProgressService readingProgressService;
+	private final NotificationService notificationService;
 	private final Clock clock;
 
 	@Transactional
@@ -67,6 +71,11 @@ public class CompletionApprovalService {
 				 WHERE id = ?""",
 				request.verifiedLoanCount(), row.target().registeredBooks(), Timestamp.from(now),
 				note, adminId, Timestamp.from(now), certificateNo, Timestamp.from(now), enrollmentId);
+
+		// 승인에 성공했을 때만 참가자에게 알림. 같은 트랜잭션이라 승인이 취소되면 알림도 남지 않는다
+		Long userId = jdbcTemplate.queryForObject("SELECT user_id FROM enrollments WHERE id = ?", Long.class, enrollmentId);
+		notificationService.create(userId, null, NotificationType.COMPLETION_APPROVED,
+				"축하해요! 완주가 승인되었어요. (인증서 번호 %s)".formatted(certificateNo));
 
 		return new CompletionApprovalResponse(enrollmentId, CompletionStatus.COMPLETED, certificateNo,
 				request.verifiedLoanCount(), note, now);

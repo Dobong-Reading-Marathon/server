@@ -59,6 +59,8 @@ class ParticipantIntegrationTest {
 		jdbc.update("DELETE FROM enrollments WHERE round_id = ?", roundId);
 		jdbc.update("DELETE FROM courses WHERE round_id = ?", roundId);
 		jdbc.update("DELETE FROM rounds WHERE id = ?", roundId);
+		// 완주 승인하면 알림이 생기므로 회원보다 먼저 지운다 (F-0702)
+		jdbc.update("DELETE FROM notifications WHERE user_id IN (SELECT id FROM users WHERE phone = ?)", phone);
 		jdbc.update("DELETE FROM users WHERE phone = ?", phone);
 		jdbc.update("DELETE FROM admins WHERE login_id = ?", adminLoginId);
 	}

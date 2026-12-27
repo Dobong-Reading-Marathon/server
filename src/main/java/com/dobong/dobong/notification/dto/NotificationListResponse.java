@@ -16,7 +16,7 @@ public record NotificationListResponse(long unreadCount, List<Item> notification
     /**
      * 알림 한 건
      *
-     * @param readingLogId 알림을 누르면 이동할 독서기록 id
+     * @param readingLogId 알림을 누르면 이동할 독서기록 id. 완주 승인 알림이면 null
      */
     public record Item(
             Long id,
