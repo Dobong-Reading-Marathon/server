@@ -4,6 +4,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.dobong.dobong.common.ApiException;
+import com.dobong.dobong.notification.NotificationService;
+import com.dobong.dobong.notification.NotificationType;
+import com.dobong.dobong.notification.dto.NotificationListResponse;
 import com.dobong.dobong.participant.dto.CompletionApprovalRequest;
 import com.dobong.dobong.participant.dto.CompletionApprovalResponse;
 import com.dobong.dobong.participant.dto.EnrollmentDetailResponse;
@@ -40,6 +43,9 @@ class CompletionApprovalServiceTest {
 
 	@Autowired
 	private VerifiedLoanService verifiedLoanService;
+
+	@Autowired
+	private NotificationService notificationService;
 
 	@Autowired
 	private JdbcTemplate jdbcTemplate;
@@ -88,6 +94,32 @@ class CompletionApprovalServiceTest {
 		assertThat(detail.status()).isEqualTo(CompletionStatus.COMPLETED);
 		assertThat(detail.certificateNo()).isEqualTo("DB-2992-1-0001");
 		assertThat(detail.verifiedLoanCount()).isEqualTo(3);
+	}
+
+	@Test
+	@DisplayName("완주를 승인하면 그 참가자에게만 알림이 1건 생기고, 승인에 실패하면 생기지 않는다")
+	void approveCreatesNotification() {
+		long approved = pendingParticipant("01070000391");
+		long other = pendingParticipant("01070000392");
+
+		service.approve(approved, adminId, new CompletionApprovalRequest(3, null));
+		assertError(() -> service.approve(approved, adminId, new CompletionApprovalRequest(3, null)),
+				HttpStatus.CONFLICT, "ALREADY_COMPLETED");
+		assertError(() -> service.approve(other, adminId, new CompletionApprovalRequest(2, null)),
+				HttpStatus.CONFLICT, "COMPLETION_NOT_MET");
+
+		NotificationListResponse response = notificationService.getMyNotifications(userIdOf(approved));
+		assertThat(response.unreadCount()).isEqualTo(1);
+		assertThat(response.notifications()).hasSize(1);
+		NotificationListResponse.Item item = response.notifications().get(0);
+		assertThat(item.type()).isEqualTo(NotificationType.COMPLETION_APPROVED);
+		assertThat(item.readingLogId()).isNull();
+		assertThat(item.message()).contains("DB-2992-1-0001");
+		assertThat(notificationService.getMyNotifications(userIdOf(other)).notifications()).isEmpty();
+	}
+
+	private long userIdOf(long enrollmentId) {
+		return jdbcTemplate.queryForObject("SELECT user_id FROM enrollments WHERE id = ?", Long.class, enrollmentId);
 	}
 
 	@Test

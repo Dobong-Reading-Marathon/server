@@ -8,8 +8,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * 심사 결과 알림 (F-0407).
- * 사서가 승인·보완요청하면 알림을 저장하고, 참가자는 목록을 보고 읽음 처리한다.
+ * 심사 결과 알림 (F-0407), 완주 승인 알림 (F-0803).
+ * 사서가 승인·보완요청·완주 승인하면 알림을 저장하고, 참가자는 목록을 보고 읽음 처리한다.
  */
 @Service
 @RequiredArgsConstructor
@@ -17,7 +17,8 @@ public class NotificationService {
 
     private final NotificationRepository notificationRepository;
 
-    // 알림 저장 (승인·보완요청 때 AdminSubmissionService에서 부름)
+    // 알림 저장 (승인·보완요청은 AdminSubmissionService, 완주 승인은 CompletionApprovalService에서 부름)
+    // 완주 승인 알림은 readingLogId가 null
     @Transactional
     public void create(Long userId, Long readingLogId, NotificationType type, String message) {
         notificationRepository.save(
