@@ -6,6 +6,7 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.regex.Matcher;
@@ -21,8 +22,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 
 /**
- * 실제 서버를 띄우고 HTTP로 관리자의 답변 달기를 확인한다. 실행 전에 로컬 DB가 켜져 있어야 한다.
- * 테스트가 만든 질문, 회원, 관리자는 끝나고 지운다.
+ * 실제 서버를 띄우고 HTTP로 관리자의 답변 달기와 답변 알림을 확인한다. 실행 전에 로컬 DB가 켜져 있어야 한다.
+ * 테스트가 만든 질문, 알림, 회원, 관리자는 끝나고 지운다.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class AdminInquiryAnswerIntegrationTest {
@@ -60,7 +61,7 @@ class AdminInquiryAnswerIntegrationTest {
 
 	@AfterEach
 	void cleanUp() {
-		// 질문이 회원과 관리자를 가리키고 있어서 질문부터 지운다
+		// 질문이 회원과 관리자를 가리키고 있어서 질문부터 지운다. 답변 알림은 질문을 지우면 DB가 함께 지운다 (V27)
 		jdbc.update("DELETE FROM inquiries WHERE user_id IN (SELECT id FROM users WHERE phone = ?)", phone);
 		jdbc.update("DELETE FROM users WHERE phone = ?", phone);
 		jdbc.update("DELETE FROM admins WHERE login_id = ?", adminLoginId);
@@ -79,7 +80,36 @@ class AdminInquiryAnswerIntegrationTest {
 	}
 
 	@Test
-	@DisplayName("이미 답변한 질문에 다시 답변하면 새 내용으로 바뀐다")
+	@DisplayName("답변을 달면 질문한 참가자에게만 알림이 1건 저장된다")
+	void answerNotifiesOnlyAsker() throws Exception {
+		assertThat(answer(inquiryId, adminLogin(), "답변입니다.").statusCode()).isEqualTo(204);
+
+		List<Map<String, Object>> notifications = savedNotifications();
+		assertThat(notifications).hasSize(1);
+		Map<String, Object> notification = notifications.get(0);
+		assertThat(notification.get("user_id")).isEqualTo(askerId());
+		assertThat(notification.get("type")).isEqualTo("INQUIRY_ANSWERED");
+		assertThat(notification.get("message")).isEqualTo("문의하신 질문에 답변이 등록되었어요.");
+		assertThat(notification.get("reading_log_id")).isNull();
+		assertThat(notification.get("is_read")).isEqualTo(false);
+	}
+
+	@Test
+	@DisplayName("질문한 참가자의 알림 목록에 문의 id가 함께 나온다")
+	void notificationListHasInquiryId() throws Exception {
+		assertThat(answer(inquiryId, adminLogin(), "답변입니다.").statusCode()).isEqualTo(204);
+
+		HttpResponse<String> response = send("GET", "/api/notifications", userToken, "");
+
+		assertThat(response.statusCode()).isEqualTo(200);
+		assertThat(response.body())
+				.contains("\"unreadCount\":1")
+				.contains("\"type\":\"INQUIRY_ANSWERED\"")
+				.contains("\"inquiryId\":" + inquiryId);
+	}
+
+	@Test
+	@DisplayName("이미 답변한 질문에 다시 답변하면 새 내용으로 바뀌고, 알림은 늘지 않는다")
 	void answerAgainUpdates() throws Exception {
 		String adminToken = adminLogin();
 		assertThat(answer(inquiryId, adminToken, "처음 답변").statusCode()).isEqualTo(204);
@@ -87,6 +117,7 @@ class AdminInquiryAnswerIntegrationTest {
 		assertThat(answer(inquiryId, adminToken, "고친 답변").statusCode()).isEqualTo(204);
 
 		assertThat(savedInquiry().get("answer")).isEqualTo("고친 답변");
+		assertThat(savedNotifications()).hasSize(1);
 	}
 
 	@Test
@@ -118,15 +149,29 @@ class AdminInquiryAnswerIntegrationTest {
 		assertNotAnswered();
 	}
 
+	// 답변도 알림도 저장되지 않았는지 확인
 	private void assertNotAnswered() {
 		Map<String, Object> saved = savedInquiry();
 		assertThat(saved.get("answer")).isNull();
 		assertThat(saved.get("answered_at")).isNull();
 		assertThat(saved.get("answered_by")).isNull();
+		assertThat(savedNotifications()).isEmpty();
 	}
 
 	private Map<String, Object> savedInquiry() {
 		return jdbc.queryForMap("SELECT answer, answered_at, answered_by FROM inquiries WHERE id = ?", inquiryId);
+	}
+
+	// 이 질문 때문에 만들어진 알림 전부 (받는 사람이 누구든)
+	private List<Map<String, Object>> savedNotifications() {
+		return jdbc.queryForList(
+				"SELECT user_id, type, message, reading_log_id, is_read FROM notifications WHERE inquiry_id = ?",
+				inquiryId);
+	}
+
+	// 질문한 참가자의 id
+	private Long askerId() {
+		return jdbc.queryForObject("SELECT id FROM users WHERE phone = ?", Long.class, phone);
 	}
 
 	private String adminLogin() throws Exception {
