@@ -8,12 +8,15 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * 심사 결과 알림 (F-0407), 완주 승인 알림 (F-0803).
- * 사서가 승인·보완요청·완주 승인하면 알림을 저장하고, 참가자는 목록을 보고 읽음 처리한다.
+ * 심사 결과 알림 (F-0407), 완주 승인 알림 (F-0803), 문의 답변 알림 (FAQ 게시판).
+ * 사서가 승인·보완요청·완주 승인하거나 문의에 답변하면 알림을 저장하고,
+ * 참가자는 목록을 보고 읽음 처리한다.
  */
 @Service
 @RequiredArgsConstructor
 public class NotificationService {
+
+    private static final String INQUIRY_ANSWERED_MESSAGE = "문의하신 질문에 답변이 등록되었어요.";
 
     private final NotificationRepository notificationRepository;
 
@@ -23,6 +26,14 @@ public class NotificationService {
     public void create(Long userId, Long readingLogId, NotificationType type, String message) {
         notificationRepository.save(
                 Notification.of(userId, readingLogId, type, message)
+        );
+    }
+
+    // 문의 답변 알림 저장 (AdminInquiryService에서 부름). userId는 질문한 참가자
+    @Transactional
+    public void createInquiryAnswered(Long userId, Long inquiryId) {
+        notificationRepository.save(
+                Notification.ofInquiry(userId, inquiryId, INQUIRY_ANSWERED_MESSAGE)
         );
     }
 
