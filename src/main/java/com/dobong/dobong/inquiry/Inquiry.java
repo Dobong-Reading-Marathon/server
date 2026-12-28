@@ -65,4 +65,11 @@ public class Inquiry {
         inquiry.createdAt = Instant.now();
         return inquiry;
     }
+
+    // 관리자가 답변을 달 때 쓰는 메서드 . 다시 부르면 새 답변으로 바뀐다.
+    public void answer(String answer, Long adminId){
+        this.answer = answer;
+        this.answeredAt = Instant.now();
+        this.answeredBy = adminId;
+    }
 }

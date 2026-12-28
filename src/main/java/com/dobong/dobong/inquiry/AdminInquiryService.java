@@ -1,7 +1,9 @@
 package com.dobong.dobong.inquiry;
 
+import com.dobong.dobong.common.ApiException;
 import com.dobong.dobong.inquiry.InquiryRepository.InquiryWithUserName;
 import com.dobong.dobong.inquiry.dto.AdminInquiryResponse;
+import com.dobong.dobong.inquiry.dto.InquiryAnswerRequest;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -26,5 +28,14 @@ public class AdminInquiryService {
         return rows.stream()
                 .map(row -> AdminInquiryResponse.of(row.getInquiry(), row.getUserName()))
                 .toList();
+    }
+
+    // 답변 달기. 이미 답변한 질문이면 새 답변으로 바뀐다
+    @Transactional
+    public void answer(Long inquiryId, Long adminId, InquiryAnswerRequest request) {
+        Inquiry inquiry = inquiryRepository.findById(inquiryId)
+                .orElseThrow(() -> ApiException.notFound("INQUIRY_NOT_FOUND", "질문을 찾을 수 없습니다."));
+
+        inquiry.answer(request.answer(), adminId);
     }
 }
