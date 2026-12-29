@@ -60,7 +60,7 @@ class InquiryIntegrationTest {
 	@Test
 	@DisplayName("질문을 남긴 회원도 탈퇴 파기가 되고, 질문도 함께 지워진다")
 	void purgeDeletesInquiries() {
-		inquiryService.create(userId, new InquiryCreateRequest(InquiryCategory.PROFILE, "전화번호를 바꾸고 싶어요."));
+		inquiryService.create(userId, new InquiryCreateRequest(InquiryCategory.ACCOUNT, "전화번호를 바꾸고 싶어요."));
 		assertThat(countInquiries()).isEqualTo(1);
 
 		userPurgeRepository.purge(userId);
@@ -75,7 +75,7 @@ class InquiryIntegrationTest {
 		long otherUserId = insertUser("다른회원", "01070000602");
 		inquiryService.create(userId, new InquiryCreateRequest(InquiryCategory.COURSE, "첫 질문"));
 		inquiryService.create(otherUserId, new InquiryCreateRequest(InquiryCategory.ETC, "다른 회원 질문"));
-		inquiryService.create(userId, new InquiryCreateRequest(InquiryCategory.CALENDAR, "두 번째 질문"));
+		inquiryService.create(userId, new InquiryCreateRequest(InquiryCategory.RECORD, "두 번째 질문"));
 
 		List<MyInquiryResponse> result = inquiryService.getMyInquiries(userId);
 
