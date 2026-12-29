@@ -40,7 +40,7 @@ class AdminInquiryIntegrationTest {
 		answeredId = insertInquiry(firstUserId, "COURSE", "코스를 바꿀 수 있나요?");
 		jdbcTemplate.update("UPDATE inquiries SET answer = ?, answered_at = now() WHERE id = ?",
 				"네, 바꿀 수 있습니다.", answeredId);
-		waitingId = insertInquiry(secondUserId, "CALENDAR", "독서달력은 어디서 보나요?");
+		waitingId = insertInquiry(secondUserId, "RECORD", "독서달력은 어디서 보나요?");
 	}
 
 	@Test
