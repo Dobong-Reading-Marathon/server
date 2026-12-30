@@ -48,4 +48,11 @@ public class Notice{
         notice.updatedAt=now;
         return notice;
     }
+
+    // 공지사항을 수정할때 쓰는 메서드
+    public void update (String title,String content){
+        this.title=title;
+        this.content=content;
+        this.updatedAt=Instant.now();
+    }
 }
