@@ -31,4 +31,16 @@ public class AdminNoticeService {
                 .orElseThrow(() -> ApiException.notFound("NOTICE_NOT_FOUND", "공지사항을 찾을 수 없습니다."));
         notice.update(request.title(), request.content());
     }
+
+    // 공지사항 삭제 
+    @Transactional
+    public void delete(Long id){
+        noticeRepository.delete(findNotice(id));
+    }
+
+    // 공지 찾기
+    private Notice findNotice(Long id){
+        return noticeRepository.findById(id)
+            .orElseThrow(()->ApiException.notFound("NOTICE_NOT_FOUND", "공지사항을 찾을 수 없습니다."));
+    }
 }
