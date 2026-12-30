@@ -21,7 +21,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 
-// 관리자의 공지사항 등록·수정 테스트. 실행 전에 로컬 DB가 켜져 있어야 한다
+// 관리자의 공지사항 등록·수정·삭제 테스트. 실행 전에 로컬 DB가 켜져 있어야 한다
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class AdminNoticeIntegrationTest {
 
@@ -163,6 +163,44 @@ class AdminNoticeIntegrationTest {
 		assertThat(findNotice(id)).isEqualTo(before);
 	}
 
+	@Test
+	@DisplayName("공지를 삭제하면 204이고, 그 공지만 지워진다")
+	void deleteRemoves() throws Exception {
+		Long id = insertNotice();
+		Long otherId = insertNotice();
+
+		HttpResponse<String> response = delete(adminLogin(), id);
+
+		assertThat(response.statusCode()).isEqualTo(204);
+		assertThat(response.body()).isEmpty();
+		assertThat(exists(id)).isFalse();
+		assertThat(exists(otherId)).isTrue();
+	}
+
+	@Test
+	@DisplayName("없는 공지나 이미 지운 공지를 삭제하면 404")
+	void deleteNotFound() throws Exception {
+		String adminToken = adminLogin();
+		Long id = insertNotice();
+		assertThat(delete(adminToken, id).statusCode()).isEqualTo(204);
+
+		HttpResponse<String> again = delete(adminToken, id);
+		assertThat(again.statusCode()).isEqualTo(404);
+		assertThat(again.body()).contains("NOTICE_NOT_FOUND");
+		assertThat(delete(adminToken, Long.MAX_VALUE).statusCode()).isEqualTo(404);
+	}
+
+	@Test
+	@DisplayName("참가자 토큰이거나 로그인하지 않았으면 삭제도 401이고 지워지지 않는다")
+	void onlyAdminCanDelete() throws Exception {
+		Long id = insertNotice();
+
+		assertThat(delete(signup(), id).statusCode()).isEqualTo(401);
+		assertThat(delete(null, id).statusCode()).isEqualTo(401);
+
+		assertThat(exists(id)).isTrue();
+	}
+
 	// 하루 전에 쓴 공지를 DB에 바로 넣고 id 받기
 	private Long insertNotice() {
 		return jdbc.queryForObject("""
@@ -173,6 +211,10 @@ class AdminNoticeIntegrationTest {
 
 	private Map<String, Object> findNotice(Long id) {
 		return jdbc.queryForMap("SELECT title, content, created_at, updated_at FROM notices WHERE id = ?", id);
+	}
+
+	private boolean exists(Long id) {
+		return jdbc.queryForObject("SELECT count(*) FROM notices WHERE id = ?", Integer.class, id) > 0;
 	}
 
 	// 이 테스트가 보낸 공지가 저장되지 않았는지 확인
@@ -193,6 +235,10 @@ class AdminNoticeIntegrationTest {
 
 	private HttpResponse<String> update(String token, Long id, String json) throws Exception {
 		return send("PATCH", "/api/admin/notices/" + id, token, json);
+	}
+
+	private HttpResponse<String> delete(String token, Long id) throws Exception {
+		return send("DELETE", "/api/admin/notices/" + id, token, "");
 	}
 
 	private String adminLogin() throws Exception {
