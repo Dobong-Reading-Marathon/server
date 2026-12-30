@@ -6,6 +6,7 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.sql.Timestamp;
 import java.util.Map;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.regex.Matcher;
@@ -20,7 +21,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 
-// 관리자의 공지사항 등록 테스트. 실행 전에 로컬 DB가 켜져 있어야 한다
+// 관리자의 공지사항 등록·수정 테스트. 실행 전에 로컬 DB가 켜져 있어야 한다
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class AdminNoticeIntegrationTest {
 
@@ -53,7 +54,7 @@ class AdminNoticeIntegrationTest {
 
 	@AfterEach
 	void cleanUp() {
-		jdbc.update("DELETE FROM notices WHERE title = ? OR content = ?", title, content);
+		jdbc.update("DELETE FROM notices WHERE title LIKE ? OR content LIKE ?", title + "%", content + "%");
 		jdbc.update("DELETE FROM users WHERE phone = ?", phone);
 		jdbc.update("DELETE FROM admins WHERE login_id = ?", adminLoginId);
 	}
@@ -107,6 +108,73 @@ class AdminNoticeIntegrationTest {
 		assertNotSaved();
 	}
 
+	@Test
+	@DisplayName("공지를 수정하면 204이고, 제목, 내용, 수정 시각만 바뀐다")
+	void updateSaves() throws Exception {
+		Long id = insertNotice();
+		Map<String, Object> before = findNotice(id);
+
+		HttpResponse<String> response = update(adminLogin(), id, body(title + " 수정", content + " 수정"));
+
+		assertThat(response.statusCode()).isEqualTo(204);
+		assertThat(response.body()).isEmpty();
+		Map<String, Object> after = findNotice(id);
+		assertThat(after.get("title")).isEqualTo(title + " 수정");
+		assertThat(after.get("content")).isEqualTo(content + " 수정");
+		assertThat(after.get("created_at")).isEqualTo(before.get("created_at"));
+		assertThat((Timestamp) after.get("updated_at")).isAfter((Timestamp) before.get("updated_at"));
+	}
+
+	@Test
+	@DisplayName("수정할 때 제목이나 내용이 빈칸이거나 없거나, 제목이 201자면 400이고 바뀌지 않는다")
+	void invalidUpdateIsRejected() throws Exception {
+		Long id = insertNotice();
+		Map<String, Object> before = findNotice(id);
+		String adminToken = adminLogin();
+
+		assertThat(update(adminToken, id, body("   ", content)).statusCode()).isEqualTo(400);
+		assertThat(update(adminToken, id, body(title, "   ")).statusCode()).isEqualTo(400);
+		assertThat(update(adminToken, id, "{\"content\":\"" + content + "\"}").statusCode()).isEqualTo(400);
+		assertThat(update(adminToken, id, "{\"title\":\"" + title + "\"}").statusCode()).isEqualTo(400);
+		assertThat(update(adminToken, id, body("가".repeat(201), content)).statusCode()).isEqualTo(400);
+
+		assertThat(findNotice(id)).isEqualTo(before);
+	}
+
+	@Test
+	@DisplayName("없는 공지를 수정하면 404")
+	void updateNotFound() throws Exception {
+		HttpResponse<String> response = update(adminLogin(), Long.MAX_VALUE, body(title, content));
+
+		assertThat(response.statusCode()).isEqualTo(404);
+		assertThat(response.body()).contains("NOTICE_NOT_FOUND");
+	}
+
+	@Test
+	@DisplayName("참가자 토큰이거나 로그인하지 않았으면 수정도 401이고 바뀌지 않는다")
+	void onlyAdminCanUpdate() throws Exception {
+		Long id = insertNotice();
+		Map<String, Object> before = findNotice(id);
+		String json = body(title + " 수정", content + " 수정");
+
+		assertThat(update(signup(), id, json).statusCode()).isEqualTo(401);
+		assertThat(update(null, id, json).statusCode()).isEqualTo(401);
+
+		assertThat(findNotice(id)).isEqualTo(before);
+	}
+
+	// 하루 전에 쓴 공지를 DB에 바로 넣고 id 받기
+	private Long insertNotice() {
+		return jdbc.queryForObject("""
+				INSERT INTO notices (title, content, created_at, updated_at)
+				VALUES (?, ?, now() - interval '1 day', now() - interval '1 day') RETURNING id""",
+				Long.class, title, content);
+	}
+
+	private Map<String, Object> findNotice(Long id) {
+		return jdbc.queryForMap("SELECT title, content, created_at, updated_at FROM notices WHERE id = ?", id);
+	}
+
 	// 이 테스트가 보낸 공지가 저장되지 않았는지 확인
 	private void assertNotSaved() {
 		Integer count = jdbc.queryForObject(
@@ -121,6 +189,10 @@ class AdminNoticeIntegrationTest {
 
 	private HttpResponse<String> create(String token, String json) throws Exception {
 		return post("/api/admin/notices", token, json);
+	}
+
+	private HttpResponse<String> update(String token, Long id, String json) throws Exception {
+		return send("PATCH", "/api/admin/notices/" + id, token, json);
 	}
 
 	private String adminLogin() throws Exception {
@@ -141,9 +213,13 @@ class AdminNoticeIntegrationTest {
 	}
 
 	private HttpResponse<String> post(String path, String token, String json) throws Exception {
+		return send("POST", path, token, json);
+	}
+
+	private HttpResponse<String> send(String method, String path, String token, String json) throws Exception {
 		HttpRequest.Builder b = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
 				.header("Content-Type", "application/json")
-				.POST(HttpRequest.BodyPublishers.ofString(json));
+				.method(method, HttpRequest.BodyPublishers.ofString(json));
 		if (token != null) {
 			b.header("Authorization", "Bearer " + token);
 		}
