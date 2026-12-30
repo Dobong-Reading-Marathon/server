@@ -18,7 +18,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 
-// 참가자의 공지사항 목록 보기 테스트. 실행 전에 로컬 DB가 켜져 있어야 한다
+// 참가자의 공지사항 목록·상세 보기 테스트. 실행 전에 로컬 DB가 켜져 있어야 한다
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class NoticeIntegrationTest {
 
@@ -80,6 +80,36 @@ class NoticeIntegrationTest {
 	@DisplayName("로그인하지 않았으면 401")
 	void loginIsRequired() throws Exception {
 		assertThat(get("/api/notices", null).statusCode()).isEqualTo(401);
+	}
+
+	@Test
+	@DisplayName("공지 상세에는 제목과 내용이 모두 나온다")
+	void detail() throws Exception {
+		HttpResponse<String> response = get("/api/notices/" + oldId, signup());
+
+		assertThat(response.statusCode()).isEqualTo(200);
+		assertThat(response.body()).contains(
+				"\"id\":" + oldId,
+				"\"title\":\"" + oldTitle + "\"",
+				"\"content\":\"" + content + "\"",
+				"\"createdAt\":\"",
+				"\"updatedAt\":\"");
+		assertThat(response.body()).doesNotContain(newTitle);
+	}
+
+	@Test
+	@DisplayName("없는 공지를 열면 404")
+	void detailNotFound() throws Exception {
+		HttpResponse<String> response = get("/api/notices/" + Long.MAX_VALUE, signup());
+
+		assertThat(response.statusCode()).isEqualTo(404);
+		assertThat(response.body()).contains("NOTICE_NOT_FOUND");
+	}
+
+	@Test
+	@DisplayName("상세도 로그인하지 않았으면 401")
+	void detailLoginIsRequired() throws Exception {
+		assertThat(get("/api/notices/" + oldId, null).statusCode()).isEqualTo(401);
 	}
 
 	// 공지 한 건을 DB에 바로 넣고 id 받기
