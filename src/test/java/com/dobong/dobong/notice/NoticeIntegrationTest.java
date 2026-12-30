@@ -77,9 +77,12 @@ class NoticeIntegrationTest {
 	}
 
 	@Test
-	@DisplayName("로그인하지 않았으면 401")
-	void loginIsRequired() throws Exception {
-		assertThat(get("/api/notices", null).statusCode()).isEqualTo(401);
+	@DisplayName("로그인하지 않아도 목록이 보인다")
+	void listWithoutLogin() throws Exception {
+		HttpResponse<String> response = get("/api/notices", null);
+
+		assertThat(response.statusCode()).isEqualTo(200);
+		assertThat(response.body()).contains(oldTitle, newTitle);
 	}
 
 	@Test
@@ -107,9 +110,12 @@ class NoticeIntegrationTest {
 	}
 
 	@Test
-	@DisplayName("상세도 로그인하지 않았으면 401")
-	void detailLoginIsRequired() throws Exception {
-		assertThat(get("/api/notices/" + oldId, null).statusCode()).isEqualTo(401);
+	@DisplayName("로그인하지 않아도 상세가 보인다")
+	void detailWithoutLogin() throws Exception {
+		HttpResponse<String> response = get("/api/notices/" + oldId, null);
+
+		assertThat(response.statusCode()).isEqualTo(200);
+		assertThat(response.body()).contains(oldTitle, content);
 	}
 
 	// 공지 한 건을 DB에 바로 넣고 id 받기
