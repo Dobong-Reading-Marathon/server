@@ -26,6 +26,7 @@ import java.util.stream.Collectors;
  * @param approvedAt        완주 승인 시각. 승인 전에는 null
  * @param verifiedLoanCount 관리자가 확인한 대출 권수 (F-0803). 승인 전에도 저장할 수 있다. 확인 전에는 null
  * @param loan              대출 권수 자세히 (예상, 확인, 판정에 쓰는 값)
+ * @param pages             누적 쪽수 자세히 (앱 기록, 확인, 판정에 쓰는 값)
  * @param approvalNote      완주 승인 사유. 없으면 null
  * @param progress          누적 집계. 모양은 내 진행 현황(F-0601)과 같다
  * @param books             등록 순서. 집계에 들어가지 않는 책도 모두 넣는다
@@ -41,6 +42,7 @@ public record EnrollmentDetailResponse(
 		Instant approvedAt,
 		Integer verifiedLoanCount,
 		LoanInfo loan,
+		PagesInfo pages,
 		String approvalNote,
 		Instant enrolledAt,
 		ProgressInfo progress,
@@ -65,6 +67,7 @@ public record EnrollmentDetailResponse(
 				row.approvedAt(),
 				target.verifiedLoanCount(),
 				LoanInfo.of(target, row.verifiedLoanAt()),
+				PagesInfo.of(participant),
 				row.approvalNote(),
 				row.enrolledAt(),
 				new ProgressInfo(
@@ -89,7 +92,7 @@ public record EnrollmentDetailResponse(
 	}
 
 	/**
-	 * @param pages   누적 쪽수 / 코스 완주 쪽수. 판정에 씀
+	 * @param pages   누적 쪽수 / 코스 완주 쪽수. 판정에 씀. 관리자가 확인한 쪽수가 있으면 반영한 값
 	 * @param reviews 서평 편수 / 코스 서평 편수. 판정에 씀
 	 * @param books   판정에 쓰는 대출 권수 / 코스 대출 권수. 판정에 씀
 	 */
@@ -98,7 +101,7 @@ public record EnrollmentDetailResponse(
 
 	/**
 	 * 등록 도서 한 권. readPages, completed, reviewCounted는 집계에 들어가는 기록(counted)만으로 계산한다.
-	 * 그래서 모든 책의 readPages 합은 progress.pages.current와 같다.
+	 * 그래서 모든 책의 readPages 합은 pages.expected(앱에 기록한 누적 쪽수)와 같다.
 	 *
 	 * @param registrationNo        소장도서 등록번호. 없으면 null
 	 * @param registrationInputType 등록번호 입력 방식. PHOTO(촬영) / MANUAL(직접 입력). 기록이 없으면 null

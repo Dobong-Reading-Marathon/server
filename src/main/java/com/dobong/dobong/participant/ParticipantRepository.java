@@ -33,6 +33,9 @@ public class ParticipantRepository {
 			       e.certificate_no,
 			       e.approved_at,
 			       e.verified_loan_at,
+			       e.verified_pages,
+			       e.verified_pages_expected,
+			       e.verified_pages_at,
 			       e.approval_note,
 			       e.created_at AS enrolled_at,
 			       e.family_role,
@@ -61,6 +64,7 @@ public class ParticipantRepository {
 			rs.getString("certificate_no"),
 			toInstant(rs.getTimestamp("approved_at")),
 			toInstant(rs.getTimestamp("verified_loan_at")),
+			toVerifiedPages(rs),
 			rs.getString("approval_note"),
 			rs.getTimestamp("enrolled_at").toInstant(),
 			toFamily(rs));
@@ -122,6 +126,13 @@ public class ParticipantRepository {
 		long leaderId = rs.getLong("family_leader_enrollment_id");
 		return new ParticipantFamily(FamilyRole.valueOf(role), rs.wasNull() ? null : leaderId,
 				rs.getString("family_leader_name"), rs.getInt("family_member_count"));
+	}
+
+	// 세 칸은 함께 채우거나 함께 비운다 (V32)
+	private static VerifiedPages toVerifiedPages(ResultSet rs) throws SQLException {
+		Integer pages = rs.getObject("verified_pages", Integer.class);
+		return pages == null ? null
+				: new VerifiedPages(pages, rs.getInt("verified_pages_expected"), toInstant(rs.getTimestamp("verified_pages_at")));
 	}
 
 	private static Instant toInstant(Timestamp timestamp) {

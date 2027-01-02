@@ -11,6 +11,8 @@ import com.dobong.dobong.participant.dto.CompletionApprovalRequest;
 import com.dobong.dobong.participant.dto.CompletionApprovalResponse;
 import com.dobong.dobong.participant.dto.EnrollmentDetailResponse;
 import com.dobong.dobong.participant.dto.VerifiedLoanCountResponse;
+import com.dobong.dobong.participant.dto.VerifiedPagesResponse;
+import com.dobong.dobong.progress.CompletionService;
 import com.dobong.dobong.progress.CompletionStatus;
 import java.time.LocalDate;
 import java.util.Map;
@@ -43,6 +45,12 @@ class CompletionApprovalServiceTest {
 
 	@Autowired
 	private VerifiedLoanService verifiedLoanService;
+
+	@Autowired
+	private VerifiedPagesService verifiedPagesService;
+
+	@Autowired
+	private CompletionService completionService;
 
 	@Autowired
 	private NotificationService notificationService;
@@ -215,6 +223,70 @@ class CompletionApprovalServiceTest {
 
 		assertError(() -> verifiedLoanService.save(enrollment, 10), HttpStatus.CONFLICT, "ALREADY_COMPLETED");
 		assertError(() -> verifiedLoanService.save(Long.MAX_VALUE, 3), HttpStatus.NOT_FOUND, "ENROLLMENT_NOT_FOUND");
+	}
+
+	@Test
+	@DisplayName("쪽수를 확인하면 관리자 목록·상세의 쪽수와 판정에 반영하고, 그 뒤에 쓴 기록도 더한다")
+	void saveVerifiedPages() {
+		long enrollment = enroll("01070000310");
+		addLog(addBook(enrollment, 300), 1, 300, REVIEW_500, "APPROVED"); // 300 / 500쪽
+		verifiedLoanService.save(enrollment, 3);
+		assertThat(participantService.getDetail(enrollment).pages().verifiedPages()).isNull();
+		assertThat(participantService.getDetail(enrollment).status()).isEqualTo(CompletionStatus.APPROVAL_EXPECTED);
+
+		VerifiedPagesResponse saved = verifiedPagesService.save(enrollment, 500);
+		assertThat(saved.status()).isEqualTo(CompletionStatus.PENDING_APPROVAL);
+		assertThat(saved.pages().expected()).isEqualTo(300);
+		assertThat(saved.pages().verifiedPages()).isEqualTo(500);
+		assertThat(saved.pages().verifiedExpected()).isEqualTo(300);
+		assertThat(saved.pages().verifiedAt()).isNotNull();
+		assertThat(saved.pages().judged()).isEqualTo(500);
+
+		// 확인 뒤 50쪽 더 기록 → 500 + 50. 책별 쪽수는 기록 그대로
+		addLog(addBook(enrollment, 100), 1, 50, null, "SAVED");
+		EnrollmentDetailResponse detail = participantService.getDetail(enrollment);
+		assertThat(detail.pages().pagesAddedSinceVerified()).isEqualTo(50);
+		assertThat(detail.pages().judged()).isEqualTo(550);
+		assertThat(detail.progress().pages().current()).isEqualTo(550);
+		assertThat(detail.books()).extracting(EnrollmentDetailResponse.BookDetail::readPages).containsExactly(300, 50);
+		assertThat(participantService.findAll(roundId, new ParticipantFilter(null, null, CompletionStatus.PENDING_APPROVAL)))
+				.singleElement().satisfies(p -> assertThat(p.completion().pages().current()).isEqualTo(550));
+
+		// 고치면 그 시점의 기록으로 다시 남긴다. 기록보다 적게도 고칠 수 있다
+		VerifiedPagesResponse edited = verifiedPagesService.save(enrollment, 100);
+		assertThat(edited.pages().verifiedExpected()).isEqualTo(350);
+		assertThat(edited.pages().judged()).isEqualTo(100);
+		assertThat(edited.status()).isEqualTo(CompletionStatus.APPROVAL_EXPECTED);
+
+		// 지우면 앱에 기록한 쪽수로 돌아간다
+		VerifiedPagesResponse cleared = verifiedPagesService.save(enrollment, null);
+		assertThat(cleared.pages().verifiedPages()).isNull();
+		assertThat(cleared.pages().verifiedAt()).isNull();
+		assertThat(cleared.pages().judged()).isEqualTo(350);
+	}
+
+	@Test
+	@DisplayName("확인한 쪽수는 참가자 본인의 진행 현황에 반영하지 않는다")
+	void verifiedPagesHiddenFromParticipant() {
+		long enrollment = enroll("01070000311");
+		addLog(addBook(enrollment, 300), 1, 300, REVIEW_500, "APPROVED");
+		verifiedPagesService.save(enrollment, 500);
+
+		long userId = jdbcTemplate.queryForObject("SELECT user_id FROM enrollments WHERE id = ?", Long.class, enrollment);
+		assertThat(completionService.getMyProgress(userId, enrollment).pages().current()).isEqualTo(300);
+	}
+
+	@Test
+	@DisplayName("확인한 쪽수로 기준을 채우면 사유 없이 승인할 수 있고, 승인 뒤에는 고칠 수 없다 (409). 없는 참가 신청은 404")
+	void approveWithVerifiedPages() {
+		long enrollment = enroll("01070000312");
+		addLog(addBook(enrollment, 300), 1, 300, REVIEW_500, "APPROVED");
+		verifiedPagesService.save(enrollment, 500);
+
+		assertThat(service.approve(enrollment, adminId, new CompletionApprovalRequest(3, null)).status())
+				.isEqualTo(CompletionStatus.COMPLETED);
+		assertError(() -> verifiedPagesService.save(enrollment, 600), HttpStatus.CONFLICT, "ALREADY_COMPLETED");
+		assertError(() -> verifiedPagesService.save(Long.MAX_VALUE, 600), HttpStatus.NOT_FOUND, "ENROLLMENT_NOT_FOUND");
 	}
 
 	@Test

@@ -7,6 +7,8 @@ import com.dobong.dobong.participant.dto.EnrollmentDetailResponse;
 import com.dobong.dobong.participant.dto.ParticipantPageResponse;
 import com.dobong.dobong.participant.dto.VerifiedLoanCountRequest;
 import com.dobong.dobong.participant.dto.VerifiedLoanCountResponse;
+import com.dobong.dobong.participant.dto.VerifiedPagesRequest;
+import com.dobong.dobong.participant.dto.VerifiedPagesResponse;
 import com.dobong.dobong.progress.CompletionStatus;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -35,6 +37,7 @@ public class ParticipantController {
 	private final ParticipantService participantService;
 	private final CompletionApprovalService completionApprovalService;
 	private final VerifiedLoanService verifiedLoanService;
+	private final VerifiedPagesService verifiedPagesService;
 
 	// [F-0801] 회차 참가자 목록. 관리자만 (SecurityConfig의 /api/admin/** 규칙)
 	@GetMapping("/api/admin/rounds/{roundId}/enrollments")
@@ -84,6 +87,17 @@ public class ParticipantController {
 			@AuthenticationPrincipal AdminPrincipal admin) {
 		VerifiedLoanCountResponse response = verifiedLoanService.save(enrollmentId, request.verifiedLoanCount());
 		log.info("대출 권수 확인: adminId={}, enrollmentId={}, count={}", admin.adminId(), enrollmentId, request.verifiedLoanCount());
+		return response;
+	}
+
+	// 확인한 누적 쪽수 저장·수정. 관리자만. 완주 승인 전에만 바꿀 수 있고, null을 보내면 지운다
+	@PutMapping("/api/admin/enrollments/{enrollmentId}/verified-pages")
+	public VerifiedPagesResponse saveVerifiedPages(
+			@PathVariable long enrollmentId,
+			@Valid @RequestBody VerifiedPagesRequest request,
+			@AuthenticationPrincipal AdminPrincipal admin) {
+		VerifiedPagesResponse response = verifiedPagesService.save(enrollmentId, request.verifiedPages());
+		log.info("쪽수 확인: adminId={}, enrollmentId={}, pages={}", admin.adminId(), enrollmentId, request.verifiedPages());
 		return response;
 	}
 
