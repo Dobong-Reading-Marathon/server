@@ -127,7 +127,7 @@ class NoticeIntegrationTest {
 	// 테스트용 참가자로 가입하고 토큰 받기
 	private String signup() throws Exception {
 		String json = """
-				{"loginId":"t%1$s","name":"홍길동","phone":"%1$s","password":"reading2027!","privacyAgreed":true,"consentFormVersion":3,"loanMemberNo":"D12345","adultConfirmed":true}""".formatted(phone);
+				{"loginId":"t%1$s","name":"홍길동","phone":"%1$s","password":"reading2027!","privacyAgreed":true,"consentFormVersion":3,"loanMemberNo":"12345678901234","adultConfirmed":true}""".formatted(phone);
 		HttpRequest request = HttpRequest.newBuilder(uri("/api/auth/signup"))
 				.header("Content-Type", "application/json")
 				.POST(HttpRequest.BodyPublishers.ofString(json))

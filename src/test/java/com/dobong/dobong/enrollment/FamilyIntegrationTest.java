@@ -192,7 +192,7 @@ class FamilyIntegrationTest {
 		phones.add(phone);
 		String loginId = "t" + phone;
 		HttpResponse<String> res = post("/api/auth/signup", null, """
-				{"loginId":"%s","name":"%s","phone":"%s","password":"%s","privacyAgreed":true,"consentFormVersion":3,"loanMemberNo":"D12345","adultConfirmed":true}"""
+				{"loginId":"%s","name":"%s","phone":"%s","password":"%s","privacyAgreed":true,"consentFormVersion":3,"loanMemberNo":"12345678901234","adultConfirmed":true}"""
 				.formatted(loginId, name, phone, PASSWORD));
 		assertThat(res.statusCode()).isEqualTo(201);
 		Matcher m = TOKEN.matcher(res.body());

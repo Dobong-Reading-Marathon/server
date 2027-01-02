@@ -1,5 +1,6 @@
 package com.dobong.dobong.offline.dto;
 
+import com.dobong.dobong.common.LoanMemberNos;
 import com.dobong.dobong.enrollment.FamilyRole;
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.NotBlank;
@@ -31,8 +32,8 @@ public record OfflineRegistrationRequest(
 		String phone,
 
 		@NotBlank(message = "대출회원번호를 입력해 주세요.")
-		@Size(max = 30, message = "대출회원번호는 30자 이하로 입력해 주세요.")
-		@Pattern(regexp = "^[0-9A-Za-z\\-]*$", message = "대출회원번호는 숫자, 영문, 하이픈만 쓸 수 있습니다.")
+		@Size(max = LoanMemberNos.MAX_LENGTH, message = LoanMemberNos.SIZE_MESSAGE)
+		@Pattern(regexp = LoanMemberNos.PATTERN, message = LoanMemberNos.PATTERN_MESSAGE)
 		String loanMemberNo,
 
 		@Size(max = 64, message = "비밀번호는 64자 이하로 입력해 주세요.")
