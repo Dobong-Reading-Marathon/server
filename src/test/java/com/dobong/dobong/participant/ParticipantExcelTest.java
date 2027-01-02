@@ -38,8 +38,9 @@ class ParticipantExcelTest {
 	private static final int CERTIFICATE = 15;
 	private static final int APPROVED_AT = 16;
 	private static final int VERIFIED_LOANS = 17;
-	private static final int APPROVAL_NOTE = 18;
-	private static final int ENROLLED_AT = 19;
+	private static final int VERIFIED_PAGES = 18;
+	private static final int APPROVAL_NOTE = 19;
+	private static final int ENROLLED_AT = 20;
 
 	@Test
 	@DisplayName("머리글을 고정하고, 참가자를 한 줄씩 넣는다")
@@ -126,10 +127,29 @@ class ParticipantExcelTest {
 		assertThat(sheet.getRow(4).getCell(FAMILY).getCellType()).isEqualTo(CellType.BLANK);
 	}
 
+	@Test
+	@DisplayName("관리자가 확인한 쪽수가 있으면 누적 쪽수, 진행률, km에 반영하고 확인한 쪽수 열에 넣는다")
+	void verifiedPages() throws Exception {
+		Participant none = participant("홍길동", "01012345678", false, 1000, 0);
+		ParticipantRow r = none.row();
+		// 800쪽일 때 8,550쪽으로 확인, 그 뒤 200쪽 더 기록 → 8,750쪽
+		ParticipantRow row = new ParticipantRow(r.target(), r.userId(), r.name(), r.phone(), r.loanMemberNo(),
+				r.certificateNo(), r.approvedAt(), r.verifiedLoanAt(), new VerifiedPages(8550, 800, Instant.parse("2027-03-01T00:00:00Z")),
+				r.approvalNote(), r.enrolledAt(), r.family());
+		Sheet sheet = read(ParticipantExcel.write(List.of(Participant.of(row, new ReadingProgress(15, 1000, 3, 0)), none)));
+
+		assertThat(sheet.getRow(0).getCell(VERIFIED_PAGES).getStringCellValue()).isEqualTo("확인한 쪽수");
+		assertThat(sheet.getRow(1).getCell(READ_PAGES).getNumericCellValue()).isEqualTo(8750);
+		assertThat(sheet.getRow(1).getCell(PAGE_PERCENT).getNumericCellValue()).isEqualTo(50);
+		assertThat(sheet.getRow(1).getCell(KM).getNumericCellValue()).isEqualTo(8.75);
+		assertThat(sheet.getRow(1).getCell(VERIFIED_PAGES).getNumericCellValue()).isEqualTo(8550);
+		assertThat(sheet.getRow(2).getCell(VERIFIED_PAGES).getCellType()).isEqualTo(CellType.BLANK);
+	}
+
 	private static Participant withFamily(Participant p, ParticipantFamily family) {
 		ParticipantRow r = p.row();
 		ParticipantRow row = new ParticipantRow(r.target(), r.userId(), r.name(), r.phone(), r.loanMemberNo(),
-				r.certificateNo(), r.approvedAt(), r.verifiedLoanAt(), r.approvalNote(), r.enrolledAt(), family);
+				r.certificateNo(), r.approvedAt(), r.verifiedLoanAt(), r.verifiedPages(), r.approvalNote(), r.enrolledAt(), family);
 		return Participant.of(row, p.progress());
 	}
 
@@ -159,6 +179,7 @@ class ParticipantExcelTest {
 				completed ? "DB-2027-0001" : null,
 				completed ? Instant.parse("2027-11-30T01:00:00Z") : null,
 				completed ? Instant.parse("2027-11-30T01:00:00Z") : null,
+				null,
 				completed ? "오프라인 수첩 합산" : null,
 				Instant.parse("2027-02-01T15:30:00Z"), null);
 		return Participant.of(row, new ReadingProgress(15, readPages, 3, reviews));

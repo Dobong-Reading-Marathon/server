@@ -56,6 +56,7 @@ public final class ParticipantExcel {
 			new Column("인증서 번호", p -> p.row().certificateNo()),
 			new Column("완주 승인일", p -> date(p.row().approvedAt())),
 			new Column("확인한 대출 권수", p -> p.row().target().verifiedLoanCount()),
+			new Column("확인한 쪽수", p -> p.row().verifiedPages() == null ? null : p.row().verifiedPages().pages()),
 			new Column("승인 사유", p -> p.row().approvalNote()),
 			new Column("신청일", p -> date(p.row().enrolledAt())));
 

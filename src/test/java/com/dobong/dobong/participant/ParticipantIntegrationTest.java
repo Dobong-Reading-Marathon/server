@@ -219,6 +219,32 @@ class ParticipantIntegrationTest {
 	}
 
 	@Test
+	@DisplayName("확인한 쪽수 저장: 관리자는 200, 범위를 벗어나면 400, 참가자 토큰은 401")
+	void saveVerifiedPages() throws Exception {
+		String userToken = signup(phone);
+		String adminToken = adminLogin();
+		long courseId = jdbc.queryForObject("INSERT INTO courses (round_id, name, target_pages, target_reviews, target_books) VALUES (?, '하프코스', 17500, 10, 50) RETURNING id",
+				Long.class, roundId);
+		long enrollment = jdbc.queryForObject("INSERT INTO enrollments (user_id, round_id, course_id) SELECT id, ?, ? FROM users WHERE phone = ? RETURNING id",
+				Long.class, roundId, courseId, phone);
+		String path = "/api/admin/enrollments/" + enrollment + "/verified-pages";
+
+		HttpResponse<String> saved = put(path, adminToken, "{\"verifiedPages\":1200}");
+		assertThat(saved.statusCode()).isEqualTo(200);
+		assertThat(saved.body())
+				.contains("\"status\":\"IN_PROGRESS\"")
+				.contains("\"verifiedPages\":1200")
+				.contains("\"judged\":1200");
+		assertThat(put(path, adminToken, "{\"verifiedPages\":-1}").statusCode()).isEqualTo(400);
+		assertThat(put(path, adminToken, "{\"verifiedPages\":1000001}").statusCode()).isEqualTo(400);
+		assertThat(put(path, userToken, "{\"verifiedPages\":1200}").statusCode()).isEqualTo(401);
+
+		HttpResponse<String> cleared = put(path, adminToken, "{\"verifiedPages\":null}");
+		assertThat(cleared.statusCode()).isEqualTo(200);
+		assertThat(cleared.body()).contains("\"verifiedPages\":null");
+	}
+
+	@Test
 	@DisplayName("로그인하지 않으면 401")
 	void unauthorized() throws Exception {
 		assertThat(get("/api/admin/rounds/" + roundId + "/enrollments", null).statusCode()).isEqualTo(401);
