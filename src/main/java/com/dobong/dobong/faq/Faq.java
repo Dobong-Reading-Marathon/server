@@ -60,4 +60,12 @@ public class Faq{
         faq.updatedAt = now;
         return faq;
     }
+
+    // FAQ를 수정할 때 쓰는 메서드
+    public void update(InquiryCategory category, String question, String answer) {
+        this.category = category;
+        this.question = question;
+        this.answer = answer;
+        this.updatedAt = Instant.now();
+    }
 }
