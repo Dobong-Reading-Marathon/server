@@ -1,5 +1,6 @@
 package com.dobong.dobong.auth.dto;
 
+import com.dobong.dobong.common.LoanMemberNos;
 import com.fasterxml.jackson.annotation.JsonAlias;
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.NotBlank;
@@ -35,8 +36,8 @@ public record SignupRequest(
 
 		// 필수 (동의문 2번, V23). 동명이인 구분과 통계에 씀
 		@NotBlank(message = "대출회원번호를 입력해 주세요.")
-		@Size(max = 30, message = "대출회원번호는 30자 이하로 입력해 주세요.")
-		@Pattern(regexp = "^[0-9A-Za-z\\-]*$", message = "대출회원번호는 숫자, 영문, 하이픈만 쓸 수 있습니다.")
+		@Size(max = LoanMemberNos.MAX_LENGTH, message = LoanMemberNos.SIZE_MESSAGE)
+		@Pattern(regexp = LoanMemberNos.PATTERN, message = LoanMemberNos.PATTERN_MESSAGE)
 		String loanMemberNo,
 
 		@NotNull(message = "개인정보 수집·이용에 동의해 주세요.")

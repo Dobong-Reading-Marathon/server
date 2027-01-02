@@ -248,7 +248,7 @@ class AdminNoticeIntegrationTest {
 
 	private String signup() throws Exception {
 		return token(post("/api/auth/signup", null, """
-				{"loginId":"t%1$s","name":"홍길동","phone":"%1$s","password":"reading2027!","privacyAgreed":true,"consentFormVersion":3,"loanMemberNo":"D12345","adultConfirmed":true}""".formatted(phone)));
+				{"loginId":"t%1$s","name":"홍길동","phone":"%1$s","password":"reading2027!","privacyAgreed":true,"consentFormVersion":3,"loanMemberNo":"12345678901234","adultConfirmed":true}""".formatted(phone)));
 	}
 
 	private static String token(HttpResponse<String> response) {

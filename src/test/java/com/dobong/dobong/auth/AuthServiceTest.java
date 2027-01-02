@@ -64,7 +64,7 @@ class AuthServiceTest {
 	}
 
 	private static SignupRequest request(String loginId, String phone, String password) {
-		return new SignupRequest(loginId, "  홍길동 ", phone, password, " D12345 ", true, null, 1, null, true);
+		return new SignupRequest(loginId, "  홍길동 ", phone, password, " 12345678901234 ", true, null, 1, null, true);
 	}
 
 	private User savedUser() {
@@ -82,7 +82,7 @@ class AuthServiceTest {
 		assertThat(user.getLoginId()).isEqualTo(LOGIN_ID);
 		assertThat(user.getName()).isEqualTo("홍길동");
 		assertThat(user.getPhone()).isEqualTo(PHONE);
-		assertThat(user.getLoanMemberNo()).isEqualTo("D12345");
+		assertThat(user.getLoanMemberNo()).isEqualTo("12345678901234");
 		assertThat(user.getPasswordHash()).isNotEqualTo(PASSWORD).startsWith("$2");
 		assertThat(encoder.matches(PASSWORD, user.getPasswordHash())).isTrue();
 		assertThat(user.getPrivacyAgreedAt()).isEqualTo(NOW);
@@ -106,7 +106,7 @@ class AuthServiceTest {
 	@Test
 	@DisplayName("독서 독려 알림에 동의하면 동의 시각을 저장한다")
 	void reminderAgreed() {
-		authService.signup(new SignupRequest(LOGIN_ID, "홍길동", PHONE, PASSWORD, "D12345", true, true, 1, null, true), IP);
+		authService.signup(new SignupRequest(LOGIN_ID, "홍길동", PHONE, PASSWORD, "12345678901234", true, true, 1, null, true), IP);
 
 		assertThat(savedUser().getReminderAgreedAt()).isEqualTo(NOW);
 	}
@@ -114,8 +114,8 @@ class AuthServiceTest {
 	@Test
 	@DisplayName("독서 독려 알림에 동의하지 않거나 값을 보내지 않으면 null")
 	void reminderNotAgreed() {
-		authService.signup(new SignupRequest(LOGIN_ID, "홍길동", PHONE, PASSWORD, "D12345", true, false, 1, null, true), IP);
-		authService.signup(new SignupRequest("kim456", "홍길동", "01099998888", PASSWORD, "D12345", true, null, 1, null, true), IP);
+		authService.signup(new SignupRequest(LOGIN_ID, "홍길동", PHONE, PASSWORD, "12345678901234", true, false, 1, null, true), IP);
+		authService.signup(new SignupRequest("kim456", "홍길동", "01099998888", PASSWORD, "12345678901234", true, null, 1, null, true), IP);
 
 		ArgumentCaptor<User> saved = ArgumentCaptor.forClass(User.class);
 		verify(userRepository, times(2)).saveAndFlush(saved.capture());
@@ -125,7 +125,7 @@ class AuthServiceTest {
 	@Test
 	@DisplayName("화면에 보여 준 처리방침 버전이 현재 버전과 다르면 409이고 저장하지 않는다 (F-0103)")
 	void outdatedPrivacyPolicy() {
-		SignupRequest old = new SignupRequest(LOGIN_ID, "홍길동", PHONE, PASSWORD, "D12345", true, null, 2, null, true);
+		SignupRequest old = new SignupRequest(LOGIN_ID, "홍길동", PHONE, PASSWORD, "12345678901234", true, null, 2, null, true);
 
 		assertThatThrownBy(() -> authService.signup(old, IP))
 				.isInstanceOf(ApiException.class).extracting("code").isEqualTo("PRIVACY_POLICY_OUTDATED");
@@ -137,7 +137,7 @@ class AuthServiceTest {
 	void adultConfirmationRequired() {
 		for (Boolean adultConfirmed : new Boolean[] {null, false}) {
 			ApiException e = (ApiException) org.assertj.core.api.Assertions.catchThrowable(() -> authService.signup(
-					new SignupRequest(LOGIN_ID, "홍길동", PHONE, PASSWORD, "D12345", true, null, 1, null, adultConfirmed), IP));
+					new SignupRequest(LOGIN_ID, "홍길동", PHONE, PASSWORD, "12345678901234", true, null, 1, null, adultConfirmed), IP));
 			assertThat(e.getCode()).isEqualTo("INVALID_INPUT");
 		}
 		verify(userRepository, never()).saveAndFlush(any());
@@ -146,7 +146,7 @@ class AuthServiceTest {
 	@Test
 	@DisplayName("예전 선택항목 동의 optionalAgreed는 false여도 가입되고 저장하지 않는다 (V23)")
 	void optionalAgreedIgnored() {
-		authService.signup(new SignupRequest(LOGIN_ID, "홍길동", PHONE, PASSWORD, "D12345", true, null, 1, false, true), IP);
+		authService.signup(new SignupRequest(LOGIN_ID, "홍길동", PHONE, PASSWORD, "12345678901234", true, null, 1, false, true), IP);
 
 		assertThat(savedUser().getOptionalAgreedAt()).isNull();
 	}

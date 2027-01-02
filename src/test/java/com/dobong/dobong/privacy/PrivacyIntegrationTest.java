@@ -28,7 +28,7 @@ class PrivacyIntegrationTest {
 	private static final Pattern TOKEN = Pattern.compile("\"token\"\\s*:\\s*\"([^\"]+)\"");
 	private static final Pattern VERSION = Pattern.compile("\"version\"\\s*:\\s*(\\d+)");
 	// 가입에 꼭 필요한 대출자번호·성인 확인 (V23)
-	private static final String REQUIRED = ",\"loanMemberNo\":\"D12345\",\"adultConfirmed\":true";
+	private static final String REQUIRED = ",\"loanMemberNo\":\"12345678901234\",\"adultConfirmed\":true";
 
 	@Value("${local.server.port}")
 	private int port;
@@ -91,7 +91,7 @@ class PrivacyIntegrationTest {
 		HttpResponse<String> signup = signup(version, REQUIRED);
 		assertThat(signup.statusCode()).isEqualTo(201);
 		Integer saved = jdbc.queryForObject("""
-				SELECT count(*) FROM users WHERE phone = ? AND privacy_agreed_version = ? AND loan_member_no = 'D12345'
+				SELECT count(*) FROM users WHERE phone = ? AND privacy_agreed_version = ? AND loan_member_no = '12345678901234'
 				  AND adult_confirmed_at IS NOT NULL AND optional_agreed_at IS NULL""", Integer.class, phone, version);
 		assertThat(saved).isEqualTo(1);
 
@@ -99,7 +99,7 @@ class PrivacyIntegrationTest {
 		assertThat(consent.statusCode()).isEqualTo(200);
 		assertThat(consent.body()).contains("\"consentFormVersion\":" + version)
 				.contains("\"privacyAgreedAt\"").contains("\"optionalAgreed\":false").doesNotContain("\"adultConfirmedAt\":null")
-				.contains("\"adultConfirmedAt\"").doesNotContain(phone).doesNotContain("D12345");
+				.contains("\"adultConfirmedAt\"").doesNotContain(phone).doesNotContain("12345678901234");
 	}
 
 	@Test
@@ -116,11 +116,29 @@ class PrivacyIntegrationTest {
 	}
 
 	@Test
+	@DisplayName("대출회원번호는 숫자만 20자리 이하: 영문·하이픈·공백·21자리는 400, 20자리는 가입된다")
+	void loanMemberNoFormat() throws Exception {
+		int version = currentVersion();
+
+		for (String value : new String[] {"D12345", "1234-5678", "1234 5678", " 12345678901234", "123456789012345678901"}) {
+			HttpResponse<String> res = signup(version, ",\"adultConfirmed\":true,\"loanMemberNo\":\"" + value + "\"");
+			assertThat(res.statusCode()).isEqualTo(400);
+			assertThat(res.body()).contains("INVALID_INPUT").contains("loanMemberNo");
+		}
+		assertThat(jdbc.queryForObject("SELECT count(*) FROM users WHERE phone = ?", Integer.class, phone)).isZero();
+
+		HttpResponse<String> ok = signup(version, ",\"adultConfirmed\":true,\"loanMemberNo\":\"12345678901234567890\"");
+		assertThat(ok.statusCode()).isEqualTo(201);
+		assertThat(jdbc.queryForObject("SELECT loan_member_no FROM users WHERE phone = ?", String.class, phone))
+				.isEqualTo("12345678901234567890");
+	}
+
+	@Test
 	@DisplayName("만 19세 이상 확인이 없거나 false면 400, 회원이 만들어지지 않는다 (V23)")
 	void adultConfirmationRequired() throws Exception {
 		int version = currentVersion();
 
-		for (String fields : new String[] {",\"loanMemberNo\":\"D12345\"", ",\"loanMemberNo\":\"D12345\",\"adultConfirmed\":false"}) {
+		for (String fields : new String[] {",\"loanMemberNo\":\"12345678901234\"", ",\"loanMemberNo\":\"12345678901234\",\"adultConfirmed\":false"}) {
 			HttpResponse<String> res = signup(version, fields);
 			assertThat(res.statusCode()).isEqualTo(400);
 			assertThat(res.body()).contains("INVALID_INPUT").contains("adultConfirmed");

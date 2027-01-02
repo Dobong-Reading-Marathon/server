@@ -86,7 +86,7 @@ class OfflineRegistrationIntegrationTest {
 		assertThat(loginId).matches("reader\\d{6}");
 		assertThat(temporaryPassword).isNotBlank();
 		assertThat(res.body()).contains("\"temporaryPasswordExpiresAt\"").contains("\"familyRole\":null")
-				.doesNotContain(phone).doesNotContain("L-7788");
+				.doesNotContain(phone).doesNotContain("77880000000001");
 
 		Map<String, Object> user = jdbc.queryForMap("""
 				SELECT registered_by_admin_id, must_change_password, temp_password_expires_at IS NOT NULL AS has_expiry,
@@ -98,7 +98,7 @@ class OfflineRegistrationIntegrationTest {
 		assertThat(user.get("privacy_agreed_version")).isEqualTo(
 				jdbc.queryForObject("SELECT max(version) FROM consent_forms WHERE effective_from <= current_date", Integer.class));
 		assertThat(user.get("adult")).isEqualTo(true);
-		assertThat(user.get("loan_member_no")).isEqualTo("L-7788");
+		assertThat(user.get("loan_member_no")).isEqualTo("77880000000001");
 		assertThat(user.get("reminder_agreed_at")).isNull();
 		assertThat(jdbc.queryForObject("SELECT count(*) FROM enrollments e JOIN users u ON u.id = e.user_id WHERE u.phone = ? AND e.course_id = ?",
 				Integer.class, phone, courseId)).isEqualTo(1);
@@ -110,7 +110,7 @@ class OfflineRegistrationIntegrationTest {
 	}
 
 	@Test
-	@DisplayName("새 회원 등록: 직접 정한 아이디(대문자는 소문자로), 서면 동의·성인 확인 없으면 400, 금지 아이디 400, 중복 번호 409")
+	@DisplayName("새 회원 등록: 직접 정한 아이디(대문자는 소문자로), 서면 동의·성인 확인 없거나 대출회원번호가 숫자가 아니면 400, 금지 아이디 400, 중복 번호 409")
 	void registerValidation() throws Exception {
 		String admin = adminLogin();
 		String path = "/api/admin/rounds/" + roundId + "/offline-registrations";
@@ -124,6 +124,10 @@ class OfflineRegistrationIntegrationTest {
 				.replace(",\"adultConfirmed\":true", ""));
 		assertThat(noAdult.statusCode()).isEqualTo(400);
 		assertThat(noAdult.body()).contains("adultConfirmed");
+		HttpResponse<String> badLoanNo = post(path, admin, registerBody(phone, "", courseId, null, null)
+				.replace("77880000000001", "L-7788"));
+		assertThat(badLoanNo.statusCode()).isEqualTo(400);
+		assertThat(badLoanNo.body()).contains("loanMemberNo");
 		HttpResponse<String> reserved = post(path, admin, registerBody(phone, "admin1", courseId, null, null));
 		assertThat(reserved.statusCode()).isEqualTo(400);
 		assertThat(reserved.body()).contains("INVALID_LOGIN_ID");
@@ -160,7 +164,7 @@ class OfflineRegistrationIntegrationTest {
 		assertThat(ended.statusCode()).isEqualTo(409);
 		assertThat(ended.body()).contains("ROUND_ENDED");
 
-		String participant = signup(newPhone(), "D1");
+		String participant = signup(newPhone(), "1");
 		HttpResponse<String> asParticipant = post("/api/admin/rounds/" + roundId + "/offline-registrations", participant,
 				registerBody(newPhone(), "", courseId, null, null));
 		assertThat(asParticipant.statusCode()).isEqualTo(401);
@@ -172,18 +176,18 @@ class OfflineRegistrationIntegrationTest {
 		String admin = adminLogin();
 		String path = "/api/admin/rounds/" + roundId + "/enrollments";
 		String phone = newPhone();
-		signup(phone, "D12345");
+		signup(phone, "12345678901234");
 
 		HttpResponse<String> wrongName = post(path, admin, existingBody("김철수", phone, null, courseId));
 		assertThat(wrongName.statusCode()).isEqualTo(404);
 		assertThat(wrongName.body()).contains("USER_NOT_FOUND");
 
-		HttpResponse<String> ok = post(path, admin, existingBody("홍길동", phone, "OTHER-1", courseId));
+		HttpResponse<String> ok = post(path, admin, existingBody("홍길동", phone, "99990000000001", courseId));
 		assertThat(ok.statusCode()).isEqualTo(201);
 		assertThat(ok.body()).contains("\"temporaryPassword\":null").contains("\"loginId\":\"t" + phone + "\"");
 		// 이미 있는 대출회원번호는 바꾸지 않음
 		assertThat(jdbc.queryForObject("SELECT loan_member_no FROM users WHERE phone = ?", String.class, phone))
-				.isEqualTo("D12345");
+				.isEqualTo("12345678901234");
 
 		HttpResponse<String> again = post(path, admin, existingBody("홍길동", phone, null, courseId));
 		assertThat(again.statusCode()).isEqualTo(409);
@@ -197,10 +201,13 @@ class OfflineRegistrationIntegrationTest {
 		HttpResponse<String> noLoan = post(path, admin, existingBody("이영희", oldPhone, null, courseId));
 		assertThat(noLoan.statusCode()).isEqualTo(400);
 		assertThat(noLoan.body()).contains("LOAN_MEMBER_NO_REQUIRED");
-		HttpResponse<String> filled = post(path, admin, existingBody("이영희", oldPhone, "L-1", courseId));
+		HttpResponse<String> badLoanNo = post(path, admin, existingBody("이영희", oldPhone, "L-1", courseId));
+		assertThat(badLoanNo.statusCode()).isEqualTo(400);
+		assertThat(badLoanNo.body()).contains("INVALID_INPUT").contains("loanMemberNo");
+		HttpResponse<String> filled = post(path, admin, existingBody("이영희", oldPhone, "1", courseId));
 		assertThat(filled.statusCode()).isEqualTo(201);
 		assertThat(jdbc.queryForObject(
-				"SELECT loan_member_no = 'L-1' AND adult_confirmed_at IS NOT NULL AND registered_by_admin_id IS NULL FROM users WHERE phone = ?",
+				"SELECT loan_member_no = '1' AND adult_confirmed_at IS NOT NULL AND registered_by_admin_id IS NULL FROM users WHERE phone = ?",
 				Boolean.class, oldPhone)).isTrue();
 	}
 
@@ -239,7 +246,7 @@ class OfflineRegistrationIntegrationTest {
 	// ------------------------------------------------------------ helpers
 
 	private String registerBody(String phone, String loginId, long course, String role, Long leaderEnrollmentId) {
-		return "{\"loginId\":\"" + loginId + "\",\"name\":\"박방문\",\"phone\":\"" + phone + "\",\"loanMemberNo\":\"L-7788\""
+		return "{\"loginId\":\"" + loginId + "\",\"name\":\"박방문\",\"phone\":\"" + phone + "\",\"loanMemberNo\":\"77880000000001\""
 				+ ",\"writtenConsentConfirmed\":true,\"adultConfirmed\":true,\"courseId\":" + course
 				+ (role == null ? "" : ",\"familyRole\":\"" + role + "\"")
 				+ (leaderEnrollmentId == null ? "" : ",\"familyLeaderEnrollmentId\":" + leaderEnrollmentId) + "}";

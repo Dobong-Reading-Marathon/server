@@ -96,18 +96,18 @@ public class DemoDataLoader implements ApplicationRunner {
 	}
 
 	static final List<DemoParticipant> PARTICIPANTS = List.of(
-			new DemoParticipant("김하늘", "01099990001", 0, 103, 100, false, "LM-1001"), // 쪽수, 서평 모두 채움 → 완주 승인 대기
-			new DemoParticipant("이도윤", "01099990002", 0, 60, 34, false, "LM-1002"),
-			new DemoParticipant("박서연", "01099990003", 1, 104, 100, true, "LM-1003"), // 사서가 완주 승인 → 완주
-			new DemoParticipant("최지우", "01099990004", 1, 30, 20, false, "LM-1004"),
-			new DemoParticipant("정민준", "01099990005", 2, 45, 40, false, "LM-1005"),
-			new DemoParticipant("강수아", "01099990006", 2, 0, 0, false, "LM-1006"), // 막 신청해서 기록 없음
-			new DemoParticipant("조은우", "01099990007", 3, 20, 14, false, "LM-1007"),
-			new DemoParticipant("윤채원", "01099990008", 4, 15, 7, false, "LM-1008"), // 가족 풀코스 대표
-			new DemoParticipant("장예준", "01099990009", 4, 10, 5, false, "LM-1009"), // 윤채원과 가족 풀코스 (구성원)
-			new DemoParticipant("임하은", "01099990010", 0, 105, 67, false, "LM-1010"), // 쪽수는 채웠지만 서평이 모자람 → 진행 중
-			new DemoParticipant("한서준", "01099990011", 1, 70, 60, false, "LM-1011"),
-			new DemoParticipant("오지민", "01099990012", 2, 50, 47, false, "LM-1012"));
+			new DemoParticipant("김하늘", "01099990001", 0, 103, 100, false, "10000000001001"), // 쪽수, 서평 모두 채움 → 완주 승인 대기
+			new DemoParticipant("이도윤", "01099990002", 0, 60, 34, false, "10000000001002"),
+			new DemoParticipant("박서연", "01099990003", 1, 104, 100, true, "10000000001003"), // 사서가 완주 승인 → 완주
+			new DemoParticipant("최지우", "01099990004", 1, 30, 20, false, "10000000001004"),
+			new DemoParticipant("정민준", "01099990005", 2, 45, 40, false, "10000000001005"),
+			new DemoParticipant("강수아", "01099990006", 2, 0, 0, false, "10000000001006"), // 막 신청해서 기록 없음
+			new DemoParticipant("조은우", "01099990007", 3, 20, 14, false, "10000000001007"),
+			new DemoParticipant("윤채원", "01099990008", 4, 15, 7, false, "10000000001008"), // 가족 풀코스 대표
+			new DemoParticipant("장예준", "01099990009", 4, 10, 5, false, "10000000001009"), // 윤채원과 가족 풀코스 (구성원)
+			new DemoParticipant("임하은", "01099990010", 0, 105, 67, false, "10000000001010"), // 쪽수는 채웠지만 서평이 모자람 → 진행 중
+			new DemoParticipant("한서준", "01099990011", 1, 70, 60, false, "10000000001011"),
+			new DemoParticipant("오지민", "01099990012", 2, 50, 47, false, "10000000001012"));
 
 	/**
 	 * 다른 시연 참가자의 책장. 참가자마다 다른 곳부터 차례로 꺼내 읽는다.
@@ -182,7 +182,7 @@ public class DemoDataLoader implements ApplicationRunner {
 	/** 현재 회차에 시연 참가자와 다른 참가자들, 그 기록을 새로 넣는다. 시연 참가자의 참가 신청 id를 돌려준다. 테스트에서도 부른다 */
 	@Transactional
 	public long load(Round round) {
-		long userId = upsertUser(DEMO_LOGIN_ID, DEMO_NAME, DEMO_PHONE, "LM-1000");
+		long userId = upsertUser(DEMO_LOGIN_ID, DEMO_NAME, DEMO_PHONE, "10000000001000");
 		List<Long> otherUserIds = IntStream.range(0, PARTICIPANTS.size())
 				.mapToObj(i -> upsertUser(participantLoginId(i), PARTICIPANTS.get(i).name(), PARTICIPANTS.get(i).phone(),
 						PARTICIPANTS.get(i).loanMemberNo()))

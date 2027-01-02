@@ -149,7 +149,7 @@ class PrivacyPolicyServiceTest {
 	@Test
 	@DisplayName("내 동의 내역: 동의문 버전과 일시, 현재 버전, 알림 동의, 성인 확인 일시. 새 가입자는 선택항목 동의 없음")
 	void myConsent() {
-		User user = User.create("hong123", "홍길동", "01012345678", "hash", "D12345", true, 1, NOW);
+		User user = User.create("hong123", "홍길동", "01012345678", "hash", "12345678901234", true, 1, NOW);
 		when(userRepository.findById(7L)).thenReturn(Optional.of(user));
 		when(consentFormRepository.findFirstByEffectiveFromLessThanEqualOrderByVersionDesc(TODAY_KST))
 				.thenReturn(Optional.of(form(2, TODAY_KST)));
@@ -168,7 +168,7 @@ class PrivacyPolicyServiceTest {
 	@Test
 	@DisplayName("내 동의 내역: 동의문 1번 가입자는 선택항목 동의가 그대로 나오고 성인 확인 일시는 null")
 	void myConsentOldMember() {
-		User user = User.create("hong123", "홍길동", "01012345678", "hash", "D12345", false, 1, NOW);
+		User user = User.create("hong123", "홍길동", "01012345678", "hash", "12345678901234", false, 1, NOW);
 		// V23 전 가입자 (선택항목 동의, 성인 확인 없음)
 		ReflectionTestUtils.setField(user, "optionalAgreedAt", NOW);
 		ReflectionTestUtils.setField(user, "adultConfirmedAt", null);
